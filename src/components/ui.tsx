@@ -1,0 +1,174 @@
+import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { LoaderCircle, X, type LucideIcon } from 'lucide-react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Link } from 'react-router'
+
+const looks = {
+  primary: 'bg-brand text-white shadow-[0_6px_16px_-8px_rgb(29_86_214/.9)] hover:bg-brand-dark',
+  soft: 'bg-brand-wash text-brand hover:bg-brand/15',
+  outline: 'border border-line bg-white hover:bg-paper',
+  ghost: 'text-soft hover:bg-brand-wash hover:text-brand',
+  danger: 'bg-pen-wash text-pen hover:bg-pen/15',
+  marker: 'bg-marker text-ink hover:brightness-95',
+}
+const base = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold whitespace-nowrap transition active:scale-[.98] disabled:pointer-events-none disabled:opacity-50'
+type Look = keyof typeof looks
+
+export function Button({ look = 'primary', busy, children, className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: Look; busy?: boolean }) {
+  return (
+    <button type="button" {...p} disabled={p.disabled || busy} className={`${base} ${looks[look]} ${className}`}>
+      {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+      {children}
+    </button>
+  )
+}
+export const LinkButton = ({ to, look = 'primary', children, className = '' }: { to: string; look?: Look; children: ReactNode; className?: string }) => (
+  <Link to={to} className={`${base} ${looks[look]} ${className}`}>{children}</Link>
+)
+
+const tones = { blue: 'bg-brand-wash text-brand', yellow: 'bg-marker-wash text-[#7a5700]', green: 'bg-good-wash text-good', red: 'bg-pen-wash text-pen', gray: 'bg-slate-100 text-soft' }
+export const Badge = ({ tone = 'gray', children }: { tone?: keyof typeof tones; children: ReactNode }) => (
+  <span className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${tones[tone]}`}>{children}</span>
+)
+export const Field = ({ label, hint, children, className = '' }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) => (
+  <label className={`block ${className}`}>
+    <span className="mb-1.5 block text-sm font-semibold">{label}</span>
+    {children}
+    {hint && <span className="mt-1 block text-xs text-soft">{hint}</span>}
+  </label>
+)
+export const PageTitle = ({ title, note, children }: { title: ReactNode; note?: ReactNode; children?: ReactNode }) => (
+  <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="min-w-0">
+      <h1 className="text-2xl font-extrabold tracking-tight text-balance sm:text-3xl">{title}</h1>
+      {note && <div className="mt-1 text-sm text-soft">{note}</div>}
+    </div>
+    {children && <div className="flex flex-wrap gap-2">{children}</div>}
+  </header>
+)
+/** Khối mở đầu trang: bảng ô ly xanh với đường đồ thị vẽ bằng phấn vàng. */
+export const Hero = ({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) => (
+  <section className="relative mb-6 overflow-hidden rounded-3xl bg-brand p-5 text-white sm:p-8">
+    <div aria-hidden className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255/.09)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/.09)_1px,transparent_1px)] bg-size-[28px_28px]" />
+    <svg aria-hidden viewBox="0 0 400 240" className="absolute -right-6 bottom-0 h-full opacity-90 max-lg:hidden" fill="none">
+      <path d="M0 190H400M120 240V0" stroke="#fff" strokeOpacity=".3" strokeWidth="1.5" />
+      <path d="M20 250C70 -60 130 40 190 130S300 260 390 -20" stroke="var(--color-marker)" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="105" cy="40" r="7" fill="#fff" /><circle cx="266" cy="197" r="7" fill="#fff" />
+    </svg>
+    <div className="relative flex flex-wrap items-end justify-between gap-5">
+      <div className="min-w-0 flex-1 basis-80 lg:max-w-2xl"><h1 className="text-2xl font-extrabold tracking-tight sm:text-4xl">{title}</h1>{children}</div>
+      {aside}
+    </div>
+  </section>
+)
+const hues = ['bg-[#dfeaff] text-[#1644ad]', 'bg-[#dcf5e7] text-[#0a6b3b]', 'bg-[#fff0c2] text-[#7a5700]', 'bg-[#ffe3dc] text-[#a03a1c]', 'bg-[#e9e2ff] text-[#5434b8]']
+export const Avatar = ({ name }: { name: string }) => (
+  <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold ${hues[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % hues.length]}`}>{name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase()}</span>
+)
+export const Section = ({ title, action, children, className = '' }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) => (
+  <section className={`card p-4 sm:p-5 ${className}`}>
+    <div className="mb-4 flex items-center justify-between gap-3">
+      <h2 className="font-bold">{title}</h2>
+      {action}
+    </div>
+    {children}
+  </section>
+)
+export const Stat = ({ label, value, note, icon: Icon }: { label: string; value: ReactNode; note?: string; icon?: LucideIcon }) => (
+  <div className="card relative p-4">
+    {Icon && <span className="absolute top-3.5 right-3.5 grid size-9 place-items-center rounded-xl bg-brand-wash text-brand max-sm:hidden"><Icon className="size-4.5" /></span>}
+    <div className="text-sm text-soft">{label}</div>
+    <div className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">{value}</div>
+    {note && <div className="mt-0.5 text-xs text-soft">{note}</div>}
+  </div>
+)
+export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
+  <div className="grid-paper rounded-2xl border border-line p-3">
+    <div className="rounded-xl bg-white px-6 py-8 text-center">
+      <p className="font-bold">{title}</p>
+      {children && <div className="mt-2 flex flex-col items-center gap-3 text-sm text-soft">{children}</div>}
+    </div>
+  </div>
+)
+export const Loading = () => (
+  <div className="grid place-items-center py-20 text-brand" role="status" aria-label="Đang tải"><LoaderCircle className="size-7 animate-spin" /></div>
+)
+/** Gom ba trạng thái tải, lỗi, có dữ liệu của một truy vấn. */
+export function Load<T>({ q, children }: { q: { data?: T; error: Error | null; refetch: () => unknown }; children: (d: T) => ReactNode }) {
+  if (q.data !== undefined) return <>{children(q.data)}</>
+  if (q.error) return <Empty title={q.error.message}><Button look="soft" onClick={() => q.refetch()}>Thử lại</Button></Empty>
+  return <Loading />
+}
+
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog ref={ref} aria-label={title} onCancel={(e) => (e.preventDefault(), onClose())}
+      className={`m-auto max-h-[94dvh] w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl bg-white text-ink backdrop:bg-ink/40 open:flex ${wide ? 'max-w-6xl' : 'max-w-lg'}`}>
+      <div className="flex items-center justify-between border-b border-line px-5 py-3">
+        <h2 className="text-lg font-bold">{title}</h2>
+        <button type="button" onClick={onClose} aria-label="Đóng" className="-mr-2 grid size-10 place-items-center rounded-xl text-soft hover:bg-paper"><X className="size-5" /></button>
+      </div>
+      <div className="overflow-y-auto p-5">{children}</div>
+    </dialog>
+  )
+}
+
+type Ask = { title: string; body?: string; action: string; danger?: boolean }
+const Ctx = createContext<{ toast: (m: string, bad?: boolean) => void; confirm: (a: Ask) => Promise<boolean> }>(null!)
+export const useUi = () => useContext(Ctx)
+export function UiProvider({ children }: { children: ReactNode }) {
+  const [msg, setMsg] = useState<{ m: string; bad?: boolean; k: number }>()
+  const [ask, setAsk] = useState<Ask & { done: (v: boolean) => void }>()
+  const toast = useCallback((m: string, bad?: boolean) => setMsg({ m, bad, k: Date.now() }), [])
+  const confirm = useCallback((a: Ask) => new Promise<boolean>((done) => setAsk({ ...a, done })), [])
+  useEffect(() => {
+    if (!msg) return
+    const t = setTimeout(() => setMsg(undefined), msg.bad ? 6000 : 3000)
+    return () => clearTimeout(t)
+  }, [msg])
+  const finish = (v: boolean) => (ask?.done(v), setAsk(undefined))
+  return (
+    <Ctx value={{ toast, confirm }}>
+      {children}
+      {ask && (
+        <Modal title={ask.title} onClose={() => finish(false)}>
+          {ask.body && <p className="text-soft">{ask.body}</p>}
+          <div className="mt-6 flex justify-end gap-2">
+            <Button look="outline" onClick={() => finish(false)}>Quay lại</Button>
+            <Button look={ask.danger ? 'danger' : 'primary'} onClick={() => finish(true)}>{ask.action}</Button>
+          </div>
+        </Modal>
+      )}
+      {/* popover để nổi trên cả hộp thoại đang mở */}
+      {msg && <Toast key={msg.k} {...msg} />}
+    </Ctx>
+  )
+}
+function Toast({ m, bad }: { m: string; bad?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => ref.current?.showPopover(), [])
+  return (
+    <div ref={ref} popover="manual" role="status" className={`fixed inset-auto bottom-20 left-1/2 m-0 w-max max-w-[92vw] -translate-x-1/2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-lg ${bad ? 'bg-pen' : 'bg-ink'}`}>{m}</div>
+  )
+}
+
+/** Gọi API ghi dữ liệu: tự báo lỗi, báo thành công và làm mới các truy vấn liên quan. */
+export function useAction<V = void, R = unknown>(fn: (v: V) => Promise<R>, o: { refresh?: QueryKey[]; ok?: string; done?: (r: R, v: V) => void } = {}) {
+  const qc = useQueryClient()
+  const { toast } = useUi()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (r, v) => {
+      o.refresh?.forEach((queryKey) => qc.invalidateQueries({ queryKey }))
+      if (o.ok) toast(o.ok)
+      o.done?.(r, v)
+    },
+    onError: (e) => toast(e.message, true),
+  })
+}

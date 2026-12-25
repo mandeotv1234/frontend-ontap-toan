@@ -1,0 +1,107 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --color-paper: #f6f9ff;
+  --color-line: #dfe7f5;
+  --color-ink: #14213d;
+  --color-soft: #56627c;
+  --color-brand: #1d56d6;
+  --color-brand-dark: #1644ad;
+  --color-brand-wash: #e9f0ff;
+  --color-marker: #ffd84d;
+  --color-marker-wash: #fff7d9;
+  --color-good: #0b7a43;
+  --color-good-wash: #e4f7ec;
+  --color-pen: #cc2936;
+  --color-pen-wash: #fdeced;
+  --color-chart: #257de0;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--color-brand) 45%, transparent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/* Nền vở ô ly */
+@utility grid-paper {
+  background-image: linear-gradient(var(--color-line) 1px, transparent 1px), linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+@utility field {
+  @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base outline-none transition placeholder:text-soft/70 focus:border-brand focus:ring-4 focus:ring-brand/10 disabled:bg-paper sm:text-sm;
+}
+@utility card {
+  @apply min-w-0 rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgb(20_33_61/.04),0_8px_24px_-16px_rgb(20_33_61/.18)];
+}
+
+.math {
+  @apply leading-relaxed wrap-break-word;
+}
+.math > * + * {
+  @apply mt-2.5;
+}
+.math ul {
+  @apply list-disc pl-5;
+}
+.math ol {
+  @apply list-decimal pl-5;
+}
+.math li + li {
+  @apply mt-1;
+}
+.math :is(h1, h2, h3, h4) {
+  @apply font-bold;
+}
+.math table {
+  @apply block max-w-full overflow-x-auto text-sm;
+}
+.math :is(th, td) {
+  @apply border border-line px-3 py-1.5 text-center;
+}
+.math img {
+  @apply mx-auto my-1 max-h-80 rounded-lg;
+}
+.math code {
+  @apply rounded bg-paper px-1;
+}
+.math .katex-display {
+  @apply my-2 overflow-x-auto overflow-y-hidden py-1;
+}
+.math .katex {
+  font-size: 1.08em;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+select.field {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355607a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}

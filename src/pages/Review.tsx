@@ -1,0 +1,135 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Bot, Send, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useUser } from '../components/Layout'
+import { MathText } from '../components/MathText'
+import { QuestionView } from '../components/QuestionView'
+import { Badge, Button, Empty, LinkButton, Load, PageTitle } from '../components/ui'
+import { api, streamChat } from '../lib/api'
+import { answered, duration, KINDS, LEVELS, num, when } from '../lib/format'
+import type { AiStatus, Attempt, AttemptQuestion } from '../lib/types'
+
+export function Review() {
+  const { id } = useParams()
+  const student = useUser().role === 'student'
+  const nav = useNavigate()
+  const q = useQuery({ queryKey: ['review', id], queryFn: () => api.get<Attempt>(`${student ? '' : '/teacher'}/attempts/${id}`) })
+  return (
+    <Load q={q}>{(a) => (
+      <>
+        <button type="button" onClick={() => nav(-1)} className="no-print mb-3 flex items-center gap-1.5 text-sm font-semibold text-soft hover:text-brand"><ArrowLeft className="size-4" />Quay lại</button>
+        <PageTitle title={a.title} note={<>{!student && <b className="text-ink">{a.student} · </b>}{a.submitted_at ? `Nộp lúc ${when(a.submitted_at)}` : 'Chưa nộp'}</>} />
+        {!a.submitted_at ? <Empty title="Bài này chưa nộp"><LinkButton to={`/lam-bai/${a.id}`}>Làm tiếp</LinkButton></Empty> : (
+          <>
+            <Score a={a} />
+            {a.reviewable ? <Questions a={a} student={student} /> : <div className="mt-5"><Empty title={a.show_answers === 'after_close' ? `Đáp án sẽ mở sau ${when(a.closes_at)}` : 'Thầy cô không mở đáp án cho bài này'} /></div>}
+          </>
+        )}
+      </>
+    )}</Load>
+  )
+}
+function Score({ a }: { a: Attempt }) {
+  const qs = a.questions ?? [], right = qs.filter((q) => q.correct).length, blank = qs.filter((q) => !answered(q.response)).length
+  return (
+    <div className="card flex flex-wrap items-center gap-x-8 gap-y-4 p-5">
+      {/* Điểm viết bút đỏ, khoanh tròn như trên bài kiểm tra giấy */}
+      <div className="relative grid size-28 place-items-center text-pen">
+        <svg viewBox="0 0 100 100" className="absolute inset-0" aria-hidden><path d="M52 6C22 5 6 27 7 52s22 43 46 41 41-21 40-45S74 9 44 10" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" /></svg>
+        <span className="text-4xl font-extrabold tracking-tight" aria-label={`${num(a.score)} điểm`}>{num(a.score)}</span>
+      </div>
+      <dl className="flex flex-wrap gap-x-8 gap-y-3">
+        {[...(qs.length ? [['Đúng trọn vẹn', `${right}/${qs.length} câu`], ['Bỏ trống', `${blank} câu`]] : []), ['Thời gian', duration((Date.parse(a.submitted_at!) - Date.parse(a.started_at)) / 1000 | 0)], ...(a.tab_leaves && a.assignment_id ? [['Rời trang', `${a.tab_leaves} lần`]] : [])].map(([k, v]) => <div key={k}><dt className="text-sm text-soft">{k}</dt><dd className="text-lg font-bold">{v}</dd></div>)}
+      </dl>
+    </div>
+  )
+}
+const tone = (q: AttemptQuestion) => (q.correct ? 'bg-good text-white' : q.earned ? 'bg-marker' : 'bg-pen text-white')
+function Questions({ a, student }: { a: Attempt; student: boolean }) {
+  const qs = a.questions!
+  const [params, setParams] = useSearchParams()
+  const [chat, setChat] = useState(false)
+  const at = Math.max(0, qs.findIndex((q) => q.id === params.get('cau')))
+  const q = qs[at]
+  const ai = useQuery({ queryKey: ['ai'], queryFn: () => api.get<AiStatus>('/ai/status'), enabled: student })
+  const go = (i: number) => setParams({ cau: qs[i].id }, { replace: true, preventScrollReset: true })
+  const hasAi = student && ai.data?.enabled
+  return (
+    <div className={`mt-5 grid items-start gap-5 ${hasAi ? 'lg:grid-cols-[1fr_380px]' : ''}`}>
+      <div className="min-w-0">
+        <nav className="mb-4 flex gap-1.5 overflow-x-auto p-1" aria-label="Các câu">
+          {qs.map((x, i) => <button key={x.id} type="button" onClick={() => go(i)} aria-current={i === at} aria-label={`Câu ${i + 1}, ${x.correct ? 'đúng' : x.earned ? 'đúng một phần' : 'sai'}`} className={`size-10 shrink-0 rounded-lg text-sm font-bold ${tone(x)} ${i === at ? 'ring-3 ring-brand/50' : ''}`}>{i + 1}</button>)}
+        </nav>
+        <article className="card p-4 sm:p-6">
+          <div className="mb-4 flex flex-wrap items-center gap-1.5">
+            <b className="mr-1 text-lg">Câu {at + 1}</b><Badge tone={q.correct ? 'green' : q.earned ? 'yellow' : 'red'}>{num(q.earned)}/{num(q.points)} điểm</Badge><Badge tone="blue">{q.topic}</Badge><Badge>{LEVELS[q.level!]}</Badge><Badge>{KINDS[q.kind]}</Badge>
+          </div>
+          <QuestionView q={q} value={q.response} answer={q.answer} />
+          {q.solution && <section className="mt-6 rounded-xl bg-marker-wash p-4"><h3 className="mb-2 font-bold">Lời giải</h3><MathText>{q.solution}</MathText></section>}
+          {hasAi && <Button className="mt-5 w-full lg:hidden" onClick={() => setChat(true)}><Bot className="size-4" />Hỏi AI về câu này</Button>}
+          <div className="mt-5 flex justify-between"><Button look="outline" disabled={!at} onClick={() => go(at - 1)}>Câu trước</Button><Button look="soft" disabled={at === qs.length - 1} onClick={() => go(at + 1)}>Câu sau</Button></div>
+        </article>
+      </div>
+      {hasAi && (
+        <div className={chat ? 'fixed inset-0 z-30 bg-white lg:sticky lg:inset-auto lg:top-6 lg:z-auto lg:bg-transparent' : 'sticky top-6 max-lg:hidden'}>
+          <Tutor key={q.id} attempt={a.id} question={q.id} number={at + 1} correct={!!q.correct} left={Math.max(0, ai.data!.chat.limit - ai.data!.chat.used)} onClose={() => setChat(false)} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+interface Msg { id: number; role: 'user' | 'assistant'; content: string }
+function Tutor({ attempt, question, number, correct, left, onClose }: { attempt: string; question: string; number: number; correct: boolean; left: number; onClose: () => void }) {
+  const path = `/attempts/${attempt}/questions/${question}/chat`
+  const qc = useQueryClient()
+  const old = useQuery({ queryKey: ['chat', attempt, question], queryFn: () => api.get<Msg[]>(path) })
+  const [text, setText] = useState('')
+  const [live, setLive] = useState<{ ask: string; reply: string }>()
+  const [error, setError] = useState('')
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }) }, [old.data, live])
+  const send = async (ask: string) => {
+    if (!ask.trim() || live) return
+    setError('')
+    setText('')
+    setLive({ ask, reply: '' })
+    try {
+      await streamChat(path, ask, (t) => setLive((l) => l && { ...l, reply: l.reply + t }))
+      await qc.invalidateQueries({ queryKey: ['chat', attempt, question] })
+    } catch (e) {
+      setError((e as Error).message)
+      setText(ask)
+    }
+    setLive(undefined)
+    void qc.invalidateQueries({ queryKey: ['ai'] })
+  }
+  const starters = [correct ? 'Có cách giải nào nhanh hơn không?' : 'Mình sai ở đâu?', 'Giải thích từng bước thật dễ hiểu', 'Học phần này thế nào cho chắc?', 'Cho mình một câu tương tự để luyện']
+  const bubble = (m: Pick<Msg, 'role' | 'content'>, k: React.Key) => m.role === 'user'
+    ? <div key={k} className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-brand px-3.5 py-2 text-sm whitespace-pre-wrap text-white">{m.content}</div>
+    : <div key={k} className="max-w-full rounded-2xl rounded-bl-md bg-brand-wash px-3.5 py-2.5 text-sm">{m.content ? <MathText>{m.content}</MathText> : <span className="animate-pulse text-soft">Đang suy nghĩ…</span>}</div>
+  return (
+    <section aria-label="Hỏi AI" className="flex h-dvh flex-col lg:card lg:h-[min(680px,calc(100dvh-3rem))] lg:overflow-hidden">
+      <header className="flex items-center gap-2 border-b border-line px-4 py-3">
+        <Bot className="size-5 text-brand" /><h2 className="flex-1 font-bold">Hỏi AI về câu {number}</h2><span className="text-xs text-soft">Còn {left} lượt</span>
+        <button type="button" onClick={onClose} aria-label="Đóng" className="grid size-10 place-items-center rounded-xl text-soft lg:hidden"><X className="size-5" /></button>
+      </header>
+      <div ref={box} className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+        {old.data?.length === 0 && !live && <p className="text-sm text-soft">AI đã biết đề, đáp án và câu trả lời của bạn. Chọn một gợi ý hoặc tự gõ câu hỏi.</p>}
+        {old.data?.map((m) => bubble(m, m.id))}
+        {live && <>{bubble({ role: 'user', content: live.ask }, 'ask')}{bubble({ role: 'assistant', content: live.reply }, 'reply')}</>}
+        {!live && <div className="flex flex-wrap gap-2">{starters.map((s) => <button key={s} type="button" disabled={!left} onClick={() => void send(s)} className="rounded-xl border border-line px-3 py-2 text-left text-sm font-medium hover:border-brand hover:text-brand disabled:opacity-50">{s}</button>)}</div>}
+      </div>
+      <form className="border-t border-line p-3" onSubmit={(e) => (e.preventDefault(), void send(text))}>
+        {error && <p role="alert" className="mb-2 text-sm font-medium text-pen">{error}</p>}
+        <div className="flex items-end gap-2">
+          <textarea className="field max-h-32 min-h-11 resize-none" rows={1} aria-label="Câu hỏi cho AI" placeholder={left ? 'Hỏi về câu này' : 'Hết lượt hỏi hôm nay'} disabled={!left} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(text) } }} />
+          <Button type="submit" aria-label="Gửi" disabled={!text.trim() || !!live || !left} className="h-11"><Send className="size-4" /></Button>
+        </div>
+        <p className="mt-1.5 text-xs text-soft">AI có thể nhầm. Khi thấy khác lời giải, hãy hỏi lại thầy cô.</p>
+      </form>
+    </section>
+  )
+}
