@@ -6,7 +6,7 @@ import { AssignForm } from '../components/AssignForm'
 import { Columns, Histogram, RateBars, Weeks } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
-import { Avatar, Badge, Button, Empty, Hero, LinkButton, Load, Modal, PageTitle, Section, Stat, useAction, useUi } from '../components/ui'
+import { Avatar, Badge, Button, Empty, Hero, LinkButton, Load, Modal, Paged, PageTitle, Section, Stat, useAction, useFilters, useUi } from '../components/ui'
 import { api } from '../lib/api'
 import { CATEGORIES, day, downloadCsv, duration, KINDS, LETTERS, LEVELS, num, pct, when } from '../lib/format'
 import type { Answer, Assignment, ClassRow, ExamRow, Kind, Level, Rate, Stats, Week } from '../lib/types'
@@ -68,9 +68,8 @@ export function TeacherHome() {
 export function Exams() {
   const mine = useUser().grade
   const q = useQuery({ queryKey: ['exams'], queryFn: () => api.get<ExamRow[]>('/exams') })
-  const [find, setFind] = useState('')
-  const [grade, setGrade] = useState('')
-  const [cat, setCat] = useState('')
+  const f = useFilters()
+  const find = f.get('tim'), grade = f.get('khoi'), cat = f.get('nhom')
   return (
     <>
       <PageTitle title="Đề thi"><LinkButton to="/de/moi"><Plus className="size-4" />Tạo đề</LinkButton></PageTitle>
@@ -78,16 +77,16 @@ export function Exams() {
         const list = all.filter((e) => e.title.toLowerCase().includes(find.toLowerCase()) && (!grade || e.grade === +grade) && (!cat || (e.category ?? 'khac') === cat))
         return all.length ? (
           <>
-            <div className="mb-4 flex flex-wrap gap-2"><input className="field sm:max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => setFind(e.target.value)} />{!mine && <select className="field w-32" aria-label="Khối" value={grade} onChange={(e) => setGrade(e.target.value)}><option value="">Mọi khối</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>}<select className="field w-48" aria-label="Nhóm đề" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Mọi nhóm đề</option>{Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="khac">Khác</option></select></div>
-            <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-              {list.map((e) => (
+            <div className="mb-4 flex flex-wrap gap-2"><input className="field sm:max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => f.set('tim', e.target.value)} />{!mine && <select className="field w-32" aria-label="Khối" value={grade} onChange={(e) => f.set('khoi', e.target.value)}><option value="">Mọi khối</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>}<select className="field w-48" aria-label="Nhóm đề" value={cat} onChange={(e) => f.set('nhom', e.target.value)}><option value="">Mọi nhóm đề</option>{Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="khac">Khác</option></select></div>
+            <Paged items={list} size={12} unit="đề">{(part) => <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+              {part.map((e) => (
                 <li key={e.id}><Link to={`/de/${e.id}`} className="card-link h-full p-4">
                   <div className="mb-2 flex flex-wrap gap-1.5"><Badge tone="blue">Lớp {e.grade}</Badge>{e.category && <Badge>{CATEGORIES[e.category]}</Badge>}{e.status === 'published' ? <Badge tone="green">Đã duyệt</Badge> : <Badge>Bản nháp</Badge>}{e.flags > 0 && <Badge tone="yellow">{e.flags} câu cần kiểm tra</Badge>}</div>
                   <h2 className="font-bold">{e.title}</h2>
                   <p className="mt-1 text-sm text-soft">{e.questions} câu{e.duration_min ? ` · ${e.duration_min} phút` : ''} · {e.attempts} bài nộp · sửa {when(e.updated_at)}</p>
                 </Link></li>
               ))}
-            </ul>
+            </ul>}</Paged>
             {!list.length && <p className="text-sm text-soft">Không có đề nào khớp.</p>}
           </>
         ) : <Empty title="Chưa có đề nào"><span>Gõ một câu mô tả, AI soạn cả đề cho thầy cô kiểm tra.</span><LinkButton to="/de/moi">Tạo đề đầu tiên</LinkButton></Empty>
@@ -129,10 +128,10 @@ export function ClassPage() {
           <Section title="Điểm trung bình từng bài">{done.length ? <Columns max={10} axis="Bấm vào cột để xem kết quả bài đó" items={done.map((a) => ({ key: a.id, value: a.average!, text: num(a.average), label: day(a.opens_at), title: `${a.title}: trung bình ${num(a.average)}, ${a.submitted} em nộp`, to: `/ket-qua/${a.id}` }))} /> : <p className="py-6 text-center text-sm text-soft">Có bài nộp sẽ thấy ở đây</p>}</Section>
           <Section title="Phân bố điểm trung bình của học sinh"><Histogram scores={c.members.flatMap((m) => (m.average === null ? [] : [m.average]))} /></Section>
           <Section title={`Bài đã giao (${c.assignments.length})`}>
-            <ul className="max-h-[30rem] divide-y divide-line overflow-y-auto pr-1">
-              {c.assignments.map((a) => <li key={a.id}><Link to={`/ket-qua/${a.id}`} className="flex items-center gap-3 py-3 hover:text-brand"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-soft">{a.closes_at ? `Hạn ${when(a.closes_at)}` : `Giao ${when(a.opens_at)}`}</p></div><div className="text-right text-sm"><b>{a.submitted}/{c.members.length}</b> nộp<div className="text-soft">TB {num(a.average)}</div></div></Link></li>)}
+            <Paged items={c.assignments} size={8} unit="bài">{(part) => <ul className="divide-y divide-line">
+              {part.map((a) => <li key={a.id}><Link to={`/ket-qua/${a.id}`} className="flex items-center gap-3 py-3 hover:text-brand"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-soft">{a.closes_at ? `Hạn ${when(a.closes_at)}` : `Giao ${when(a.opens_at)}`}</p></div><div className="text-right text-sm"><b>{a.submitted}/{c.members.length}</b> nộp<div className="text-soft">TB {num(a.average)}</div></div></Link></li>)}
               {!c.assignments.length && <li className="text-sm text-soft">Chưa giao bài nào. Mở một đề đã duyệt để giao cho lớp.</li>}
-            </ul>
+            </ul>}</Paged>
           </Section>
           <Section title="Tỉ lệ đúng theo chuyên đề, yếu nhất trước"><RateBars items={rates(c.topics)} none="Có bài nộp sẽ thấy ở đây" /></Section>
           <Section title="Học sinh" className="lg:col-span-2" action={!!c.members.length && <Button look="ghost" onClick={() => downloadCsv(`${c.name}.csv`, [['Họ tên', 'Email', 'Số bài đã làm', 'Điểm trung bình'], ...c.members.map((m) => [m.name, m.email, m.done, m.average])])}><Download className="size-4" />Tải CSV</Button>}>

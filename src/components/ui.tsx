@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { LoaderCircle, X, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, LoaderCircle, X, type LucideIcon } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Skeleton, type Shape } from './Skeleton'
 
 const looks = {
@@ -63,6 +63,52 @@ export const Hero = ({ title, children, aside }: { title: string; children: Reac
   </section>
 )
 const hues = ['bg-[#dfeaff] text-[#1644ad]', 'bg-[#dcf5e7] text-[#0a6b3b]', 'bg-[#fff0c2] text-[#7a5700]', 'bg-[#ffe3dc] text-[#a03a1c]', 'bg-[#e9e2ff] text-[#5434b8]']
+/** Bộ lọc nằm trên địa chỉ trang, nên bấm quay lại vẫn đúng chỗ cũ. Đổi bộ lọc thì về trang 1. */
+export function useFilters() {
+  const [params, setParams] = useSearchParams()
+  return {
+    get: (k: string) => params.get(k) ?? '',
+    set: (k: string, v: string) => setParams((p) => {
+      if (v) p.set(k, v)
+      else p.delete(k)
+      if (k !== 'trang') p.delete('trang')
+      return p
+    }, { replace: true, preventScrollReset: true }),
+  }
+}
+/** Chia danh sách thành từng trang, số trang hiện tại nằm ở ?trang= */
+export function Paged<T>({ items, size, unit, children }: { items: T[]; size: number; unit: string; children: (part: T[]) => ReactNode }) {
+  const f = useFilters()
+  const top = useRef<HTMLDivElement>(null)
+  const pages = Math.max(1, Math.ceil(items.length / size))
+  const at = Math.min(pages, Math.max(1, Math.floor(Number(f.get('trang'))) || 1))
+  const go = (p: number) => {
+    f.set('trang', p > 1 ? String(p) : '')
+    if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView()
+  }
+  const near = Array.from({ length: pages }, (_, i) => i + 1).filter((p) => p === 1 || p === pages || Math.abs(p - at) <= 1)
+  const box = 'grid size-10 place-items-center rounded-xl text-sm font-semibold transition disabled:opacity-40'
+  return (
+    <div ref={top} className="scroll-mt-20">
+      {children(items.slice((at - 1) * size, at * size))}
+      {pages > 1 && (
+        <nav aria-label="Phân trang" className="mt-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-soft tabular-nums">{(at - 1) * size + 1}–{Math.min(at * size, items.length)} trong {items.length} {unit}</p>
+          <div className="flex items-center gap-1">
+            <button type="button" aria-label="Trang trước" disabled={at === 1} onClick={() => go(at - 1)} className={`${box} text-soft enabled:hover:bg-brand-wash enabled:hover:text-brand`}><ChevronLeft className="size-5" /></button>
+            {near.map((p, i) => (
+              <span key={p} className="contents">
+                {i > 0 && p - near[i - 1] > 1 && <span className="px-1 text-soft">…</span>}
+                <button type="button" aria-label={`Trang ${p}`} aria-current={p === at ? 'page' : undefined} onClick={() => go(p)} className={`${box} tabular-nums ${p === at ? 'bg-brand text-white' : 'text-soft hover:bg-brand-wash hover:text-brand'}`}>{p}</button>
+              </span>
+            ))}
+            <button type="button" aria-label="Trang sau" disabled={at === pages} onClick={() => go(at + 1)} className={`${box} text-soft enabled:hover:bg-brand-wash enabled:hover:text-brand`}><ChevronRight className="size-5" /></button>
+          </div>
+        </nav>
+      )}
+    </div>
+  )
+}
 export const Avatar = ({ name }: { name: string }) => (
   <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold ${hues[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % hues.length]}`}>{name.trim().split(/\s+/).slice(-2).map((w) => w[0]).join('').toUpperCase()}</span>
 )

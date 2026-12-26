@@ -6,7 +6,7 @@ import { AiProgress } from '../components/AiProgress'
 import { Histogram, KindBars, RateBars, ScoreLine, Weeks } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
-import { Badge, Button, Empty, Field, Hero, LinkButton, Load, Modal, PageTitle, Section, Stat, useAction, useUi } from '../components/ui'
+import { Badge, Button, Empty, Field, Hero, LinkButton, Load, Modal, Paged, PageTitle, Section, Stat, useAction, useFilters, useUi } from '../components/ui'
 import { api } from '../lib/api'
 import { CATEGORIES, duration, KINDS, LEVELS, num, pct, when, type Category } from '../lib/format'
 import type { AiStatus, Kind, Level, Stats } from '../lib/types'
@@ -139,8 +139,8 @@ export function StudentClass() {
   const rooms = useRooms()
   const tasks = useTasks()
   const c = rooms.data?.find((x) => x.id === id)
-  const [cat, setCat] = useState('')
-  const [find, setFind] = useState('')
+  const f = useFilters()
+  const cat = f.get('nhom'), find = f.get('tim')
   if (rooms.data && !c) return <Empty title="Không có lớp này"><LinkButton to="/">Về trang chủ</LinkButton></Empty>
   return (
     <>
@@ -156,11 +156,11 @@ export function StudentClass() {
           <>
             {here.length > 6 && (
               <div className="mb-5 flex flex-wrap items-center gap-3">
-                {groups.length > 2 && <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="group" aria-label="Nhóm đề">{groups.map((g) => <button key={g.k} type="button" aria-pressed={cat === g.k} onClick={() => setCat(g.k)} className={`min-h-10 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition ${cat === g.k ? 'bg-brand text-white' : 'border border-line bg-white text-soft hover:border-brand hover:text-brand'}`}>{g.label} <span className="tabular-nums opacity-75">{g.n}</span></button>)}</div>}
-                <input className="field sm:ml-auto sm:max-w-xs" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên trường, sở, năm" value={find} onChange={(e) => setFind(e.target.value)} />
+                {groups.length > 2 && <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="group" aria-label="Nhóm đề">{groups.map((g) => <button key={g.k} type="button" aria-pressed={cat === g.k} onClick={() => f.set('nhom', g.k)} className={`min-h-10 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition ${cat === g.k ? 'bg-brand text-white' : 'border border-line bg-white text-soft hover:border-brand hover:text-brand'}`}>{g.label} <span className="tabular-nums opacity-75">{g.n}</span></button>)}</div>}
+                <input className="field sm:ml-auto sm:max-w-xs" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên trường, sở, năm" value={find} onChange={(e) => f.set('tim', e.target.value)} />
               </div>
             )}
-            {list.length ? <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{list.map((t) => <TaskCard key={t.id} t={t} />)}</ul> : <p className="text-sm text-soft">Không có đề nào khớp.</p>}
+            {list.length ? <Paged items={list} size={12} unit="đề">{(part) => <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{part.map((t) => <TaskCard key={t.id} t={t} />)}</ul>}</Paged> : <p className="text-sm text-soft">Không có đề nào khớp.</p>}
           </>
         )
           : <Empty title="Lớp chưa có bài thi nào"><span>Thầy cô giao bài là thấy ngay ở đây. Trong lúc chờ, bạn tự luyện theo chuyên đề nhé.</span><LinkButton to="/luyen-tap">Luyện tập</LinkButton></Empty>
