@@ -48,7 +48,7 @@ export function CreateExam() {
             </div>
             {showManual && (
               <div className="mt-5 border-t border-line pt-5">
-                {!enabled && <p className="mb-4 rounded-xl bg-marker-wash px-3 py-2 text-sm">Máy chủ chưa có API key nên chưa tạo đề tự động được. Thầy cô vẫn dùng được cách dưới đây.</p>}
+                {!enabled && <p className="mb-4 rounded-xl bg-marker-wash px-3 py-2 text-sm">Trang này không gọi Claude trực tiếp được. Muốn tạo tự động, hãy mở web chạy trên máy của thầy cô; hoặc dùng cách dưới đây.</p>}
                 <ol className="space-y-4">
                   <li className="flex flex-wrap items-center gap-3"><b>1.</b><Button look="soft" busy={copy.isPending} disabled={prompt.trim().length < 5} onClick={() => copy.mutate()}><ClipboardCopy className="size-4" />Chép yêu cầu đầy đủ</Button><span className="text-sm text-soft">rồi dán vào Claude</span></li>
                   <li><label className="flex gap-2 text-sm font-semibold" htmlFor="pasted"><b>2.</b>Dán kết quả Claude trả về</label><textarea id="pasted" className="field mt-2 min-h-32 font-mono" value={pasted} onChange={(e) => setPasted(e.target.value)} /></li>
