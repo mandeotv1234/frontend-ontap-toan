@@ -51,6 +51,10 @@
 @utility page {
   @apply mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8;
 }
+/* Hàng thẻ cuối trang kéo xuống sát đáy màn hình lớn, không để trống một mảng. */
+@utility fill {
+  @apply lg:min-h-[calc(100dvh-9.5rem)];
+}
 @utility card {
   @apply min-w-0 rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgb(20_33_61/.04),0_8px_24px_-16px_rgb(20_33_61/.18)];
 }

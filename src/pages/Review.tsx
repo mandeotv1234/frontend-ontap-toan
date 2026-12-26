@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Bot, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Columns, Outcome, RateBars } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
 import { QuestionView } from '../components/QuestionView'
-import { Badge, Button, Empty, LinkButton, Load, PageTitle } from '../components/ui'
+import { Badge, Button, Empty, LinkButton, Load, PageTitle, Section } from '../components/ui'
 import { api, streamChat } from '../lib/api'
-import { answered, duration, KINDS, LEVELS, num, when } from '../lib/format'
+import { day, duration, KINDS, LEVELS, num, progress, when } from '../lib/format'
 import type { AiStatus, Attempt, AttemptQuestion } from '../lib/types'
 
 export function Review() {
@@ -22,7 +23,7 @@ export function Review() {
         <PageTitle title={a.title} note={<>{!student && <b className="text-ink">{a.student} · </b>}{a.submitted_at ? `Nộp lúc ${when(a.submitted_at)}` : 'Chưa nộp'}</>} />
         {!a.submitted_at ? <Empty title="Bài này chưa nộp"><LinkButton to={`/lam-bai/${a.id}`}>Làm tiếp</LinkButton></Empty> : (
           <>
-            <Score a={a} />
+            <div className="grid gap-5 xl:grid-cols-2"><Score a={a} />{a.tries.length > 0 && <Tries a={a} />}</div>
             {a.reviewable ? <Questions a={a} student={student} /> : <div className="mt-5"><Empty title={a.show_answers === 'after_close' ? `Đáp án sẽ mở sau ${when(a.closes_at)}` : 'Thầy cô không mở đáp án cho bài này'} /></div>}
           </>
         )}
@@ -31,7 +32,7 @@ export function Review() {
   )
 }
 function Score({ a }: { a: Attempt }) {
-  const qs = a.questions ?? [], right = qs.filter((q) => q.correct).length, blank = qs.filter((q) => !answered(q.response)).length
+  const qs = a.questions ?? [], right = qs.filter((q) => q.correct).length, blank = qs.filter((q) => progress(q.response) === 'none').length, part = qs.filter((q) => !q.correct && q.earned).length
   return (
     <div className="card flex flex-wrap items-center gap-x-8 gap-y-4 p-5">
       {/* Điểm viết bút đỏ, khoanh tròn như trên bài kiểm tra giấy */}
@@ -42,8 +43,37 @@ function Score({ a }: { a: Attempt }) {
       <dl className="flex flex-wrap gap-x-8 gap-y-3">
         {[...(qs.length ? [['Đúng trọn vẹn', `${right}/${qs.length} câu`], ['Bỏ trống', `${blank} câu`]] : []), ['Thời gian', duration((Date.parse(a.submitted_at!) - Date.parse(a.started_at)) / 1000 | 0)], ...(a.tab_leaves && a.assignment_id ? [['Rời trang', `${a.tab_leaves} lần`]] : [])].map(([k, v]) => <div key={k}><dt className="text-sm text-soft">{k}</dt><dd className="text-lg font-bold">{v}</dd></div>)}
       </dl>
+      {qs.length > 0 && <div className="w-full"><Outcome n={[right, part, qs.length - right - part - blank, blank]} /></div>}
     </div>
   )
+}
+/** Mọi lần đã làm của cùng một đề, bấm cột nào mở bài lần đó. */
+function Tries({ a }: { a: Attempt }) {
+  const best = Math.max(...a.tries.map((t) => t.score))
+  const now = a.tries.findIndex((t) => t.id === a.id)
+  return (
+    <Section title={`Các lần làm đề này (${a.tries.length})`}>
+      {a.tries.length > 1 && <Columns small max={10} items={a.tries.map((t, i) => ({ key: t.id, value: t.score, text: num(t.score), label: `Lần ${i + 1}`, title: `Lần ${i + 1}, ${t.practice ? 'luyện' : 'thi'}, ${when(t.submitted_at)}: ${num(t.score)} điểm`, to: `/bai-lam/${t.id}`, on: i === now }))} />}
+      <ul className="mt-3 max-h-44 divide-y divide-line overflow-y-auto">
+        {a.tries.map((t, i) => (
+          <li key={t.id}><Link to={`/bai-lam/${t.id}`} replace aria-current={i === now} className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm ${i === now ? 'bg-brand-wash' : 'hover:bg-paper'}`}>
+            <b>Lần {i + 1}</b><Badge tone={t.practice ? 'gray' : 'blue'}>{t.practice ? 'Luyện' : 'Thi'}</Badge>{t.score === best && a.tries.length > 1 && <Badge tone="green">Cao nhất</Badge>}
+            <span className="ml-auto text-soft max-sm:hidden">{when(t.submitted_at)}</span><span className="ml-auto text-soft sm:hidden">{day(t.submitted_at)}</span><b className="w-10 text-right tabular-nums">{num(t.score)}</b>
+          </Link></li>
+        )).reverse()}
+      </ul>
+    </Section>
+  )
+}
+function group(qs: AttemptQuestion[], by: (q: AttemptQuestion) => string) {
+  const m: Record<string, { label: string; total: number; got: number; max: number }> = {}
+  for (const q of qs) {
+    const g = (m[by(q)] ??= { label: by(q), total: 0, got: 0, max: 0 })
+    g.total++
+    g.got += q.earned!
+    g.max += q.points
+  }
+  return Object.values(m).map((g) => ({ ...g, rate: g.got / g.max })).sort((x, y) => x.rate - y.rate)
 }
 const tone = (q: AttemptQuestion) => (q.correct ? 'bg-good text-white' : q.earned ? 'bg-marker' : 'bg-pen text-white')
 function Questions({ a, student }: { a: Attempt; student: boolean }) {
@@ -56,6 +86,7 @@ function Questions({ a, student }: { a: Attempt; student: boolean }) {
   const go = (i: number) => setParams({ cau: qs[i].id }, { replace: true, preventScrollReset: true })
   const hasAi = student && ai.data?.enabled
   return (
+    <>
     <div className={`mt-5 grid items-start gap-5 ${hasAi ? 'lg:grid-cols-[1fr_380px] 2xl:grid-cols-[1fr_460px]' : ''}`}>
       <div className="min-w-0">
         <nav className="mb-4 flex gap-1.5 overflow-x-auto p-1" aria-label="Các câu">
@@ -77,10 +108,15 @@ function Questions({ a, student }: { a: Attempt; student: boolean }) {
         </div>
       )}
     </div>
+    <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <Section title="Theo chuyên đề, yếu nhất trước"><RateBars unit="câu" items={group(qs, (x) => x.topic!)} /></Section>
+      <Section title="Theo mức độ"><RateBars unit="câu" items={Object.entries(LEVELS).flatMap(([k, label]) => group(qs.filter((x) => x.level === k), () => label))} /></Section>
+    </div>
+    </>
   )
 }
 
-interface Msg { id: number; role: 'user' | 'assistant'; content: string }
+interface Msg { id: number; role: 'user' | 'assistant'; content: string; suggestions: string[] }
 function Tutor({ attempt, question, number, correct, left, onClose }: { attempt: string; question: string; number: number; correct: boolean; left: number; onClose: () => void }) {
   const path = `/attempts/${attempt}/questions/${question}/chat`
   const qc = useQueryClient()
@@ -105,7 +141,8 @@ function Tutor({ attempt, question, number, correct, left, onClose }: { attempt:
     setLive(undefined)
     void qc.invalidateQueries({ queryKey: ['ai'] })
   }
-  const starters = [correct ? 'Có cách giải nào nhanh hơn không?' : 'Mình sai ở đâu?', 'Giải thích từng bước thật dễ hiểu', 'Học phần này thế nào cho chắc?', 'Cho mình một câu tương tự để luyện']
+  // Chưa hỏi gì thì gợi ý sẵn; hỏi rồi thì theo gợi ý AI viết từ câu trả lời gần nhất.
+  const starters = old.data?.length ? old.data.at(-1)!.suggestions : [correct ? 'Có cách giải nào nhanh hơn không?' : 'Mình sai ở đâu?', 'Giải thích từng bước thật dễ hiểu', 'Học phần này thế nào cho chắc?', 'Cho mình một câu tương tự để luyện']
   const bubble = (m: Pick<Msg, 'role' | 'content'>, k: React.Key) => m.role === 'user'
     ? <div key={k} className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-brand px-3.5 py-2 text-sm whitespace-pre-wrap text-white">{m.content}</div>
     : <div key={k} className="max-w-full rounded-2xl rounded-bl-md bg-brand-wash px-3.5 py-2.5 text-sm">{m.content ? <MathText>{m.content}</MathText> : <span role="status" aria-label="Đang suy nghĩ" className="flex h-5 items-center gap-1.5">{[0, 150, 300].map((d) => <i key={d} className="size-2 animate-bounce rounded-full bg-brand/60" style={{ animationDelay: `${d}ms` }} />)}</span>}</div>
@@ -120,7 +157,7 @@ function Tutor({ attempt, question, number, correct, left, onClose }: { attempt:
         {old.isPending && <><div className="bone ml-auto h-9 w-1/2 rounded-2xl" /><div className="bone h-24 rounded-2xl" /></>}
         {old.data?.map((m) => bubble(m, m.id))}
         {live && <>{bubble({ role: 'user', content: live.ask }, 'ask')}{bubble({ role: 'assistant', content: live.reply }, 'reply')}</>}
-        {!live && <div className="flex flex-wrap gap-2">{starters.map((s) => <button key={s} type="button" disabled={!left} onClick={() => void send(s)} className="rounded-xl border border-line px-3 py-2 text-left text-sm font-medium hover:border-brand hover:text-brand disabled:opacity-50">{s}</button>)}</div>}
+        {!live && old.data && starters.length > 0 && <div className="flex flex-wrap gap-2" role="group" aria-label="Gợi ý hỏi tiếp">{starters.map((s) => <button key={s} type="button" disabled={!left} onClick={() => void send(s)} className="rounded-xl border border-line px-3 py-2 text-left text-sm font-medium hover:border-brand hover:text-brand disabled:opacity-50">{s}</button>)}</div>}
       </div>
       <form className="border-t border-line p-3" onSubmit={(e) => (e.preventDefault(), void send(text))}>
         {error && <p role="alert" className="mb-2 text-sm font-medium text-pen">{error}</p>}

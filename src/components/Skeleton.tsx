@@ -24,7 +24,7 @@ const shapes = {
   page: <><Title /><Stats /></>,
   exam: <><Title /><Questions /></>,
   review: <><Title /><div className="card flex items-center gap-8 p-5"><Bone className="size-28 rounded-full" /><Bone className="h-10 w-28" /><Bone className="h-10 w-28 max-sm:hidden" /></div><div className="my-5 flex gap-1.5 overflow-hidden">{times(10, (i) => <Bone key={i} className="size-10 shrink-0" />)}</div><Question /></>,
-  take: <><div className="border-b border-line bg-white"><div className="page flex items-center justify-between py-3"><Bone className="h-6 w-48" /><Bone className="h-9 w-24 rounded-xl" /></div></div><div className="page grid items-start gap-5 py-5 lg:grid-cols-[1fr_290px] 2xl:grid-cols-[1fr_340px]"><Question /><div className="card grid grid-cols-5 gap-2 p-4 max-lg:hidden">{times(20, (i) => <Bone key={i} className="h-11" />)}</div></div></>,
+  take: <><div className="border-b border-line bg-white"><div className="page flex items-center justify-between py-3"><Bone className="h-6 w-48" /><Bone className="h-9 w-24 rounded-xl" /></div></div><div className="page grid items-start gap-5 py-5 lg:min-h-[calc(100dvh-4.5rem)] lg:grid-cols-[1fr_290px] 2xl:grid-cols-[1fr_340px]"><div className="flex *:flex-1"><Question /></div><div className="card grid content-start self-stretch grid-cols-5 gap-2 p-4 max-lg:hidden">{times(20, (i) => <Bone key={i} className="h-11" />)}</div></div></>,
 }
 export type Shape = keyof typeof shapes
 

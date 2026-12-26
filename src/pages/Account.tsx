@@ -19,7 +19,7 @@ export function Account() {
   return (
     <>
       <PageTitle title="Tài khoản" note={u.email} />
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="fill grid gap-5 md:grid-cols-2">
         <Section title="Hồ sơ">
           <form className="space-y-4" onSubmit={(e) => { const f = data(e); profile.mutate({ name: f.name, grade: f.grade ? Number(f.grade) : null }, { onSuccess: () => void qc.invalidateQueries({ queryKey: ['me'] }) }) }}>
             <CheckedField label="Họ và tên" name="name" initial={u.name} check={checkName} />

@@ -5,7 +5,7 @@ import { Navigate, useNavigate, useParams } from 'react-router'
 import { QuestionView } from '../components/QuestionView'
 import { Button, Load, Modal, useUi } from '../components/ui'
 import { api, ApiError } from '../lib/api'
-import { answered, clock, KINDS, num } from '../lib/format'
+import { clock, KINDS, num, progress } from '../lib/format'
 import type { Answer, Attempt } from '../lib/types'
 
 export function TakeExam() {
@@ -98,11 +98,12 @@ function Player({ a }: { a: Attempt & { loaded: number } }) {
     localStorage.setItem(key, JSON.stringify(dirty.current))
   }
   const go = (i: number) => { setAt(Math.max(0, Math.min(qs.length - 1, i))); setMap(false); scrollTo(0, 0) }
-  const done = qs.filter((x) => answered(state[x.id].response)).length
+  const count = (p: 'part' | 'full') => qs.filter((x) => progress(state[x.id].response) === p).length
+  const done = count('full'), part = count('part')
   const finish = async () => {
     setMap(false)
-    const blank = qs.length - done, flags = qs.filter((x) => state[x.id].flagged).length
-    const body = [blank && `Còn ${blank} câu chưa trả lời.`, flags && `Có ${flags} câu bạn đánh dấu xem lại.`, 'Nộp rồi thì không sửa được nữa.'].filter(Boolean).join(' ')
+    const blank = qs.length - done - part, half = qs.flatMap((x, i) => (progress(state[x.id].response) === 'part' ? [i + 1] : [])), flags = qs.filter((x) => state[x.id].flagged).length
+    const body = [half.length > 0 && `Câu ${half.join(', ')} mới chọn một phần, còn ý chưa chọn.`, blank && `Còn ${blank} câu chưa trả lời.`, flags && `Có ${flags} câu bạn đánh dấu xem lại.`, 'Nộp rồi thì không sửa được nữa.'].filter(Boolean).join(' ')
     if (await confirm({ title: 'Nộp bài?', body, action: 'Nộp bài' })) void submit(false)
   }
   const board = (
@@ -114,11 +115,11 @@ function Player({ a }: { a: Attempt & { loaded: number } }) {
             <p className="mb-2 text-sm font-semibold text-soft">{KINDS[k]}</p>
             <div className="grid grid-cols-6 gap-2 lg:grid-cols-5">
               {part.map(({ x, i }) => {
-                const s = state[x.id], has = answered(s.response)
+                const s = state[x.id], st = progress(s.response)
                 return (
-                  <button key={x.id} type="button" onClick={() => go(i)} aria-current={i === at} aria-label={`Câu ${i + 1}${has ? ', đã trả lời' : ''}${s.flagged ? ', đã đánh dấu' : ''}`}
-                    className={`relative grid h-11 place-items-center rounded-lg text-sm font-bold ${has ? 'bg-brand text-white' : 'border border-line bg-white text-soft'} ${i === at ? 'ring-3 ring-marker' : ''}`}>
-                    {i + 1}{s.flagged && <Flag className="absolute -top-1.5 -right-1.5 size-4 fill-marker text-ink" />}
+                  <button key={x.id} type="button" onClick={() => go(i)} aria-current={i === at} aria-label={`Câu ${i + 1}${{ full: ', đã trả lời', part: ', chưa chọn đủ ý', none: '' }[st]}${s.flagged ? ', đã đánh dấu' : ''}`}
+                    className={`relative grid h-11 place-items-center rounded-lg text-sm font-bold ${{ full: 'bg-brand text-white', part: 'border-2 border-[#e0a800] bg-marker leading-none', none: 'border border-line bg-white text-soft' }[st]} ${i === at ? 'ring-3 ring-ink/70 ring-offset-1' : ''}`}>
+                    <span>{i + 1}{st === 'part' && <span className="mt-0.5 block text-center text-[10px]">{(s.response as unknown[]).filter((v) => v !== null).length}/4</span>}</span>{s.flagged && <Flag className="absolute -top-1.5 -right-1.5 size-4 fill-pen text-pen" />}
                   </button>
                 )
               })}
@@ -126,10 +127,14 @@ function Player({ a }: { a: Attempt & { loaded: number } }) {
           </div>
         )
       })}
+      <ul className="mb-4 grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-soft">
+        {[['bg-brand', 'Đã xong', done], ['border-2 border-[#e0a800] bg-marker', 'Chưa đủ ý', part], ['border border-line bg-white', 'Chưa làm', qs.length - done - part]].map(([c, t, n]) => <li key={t} className="flex items-center gap-1.5"><span className={`size-4 shrink-0 rounded ${c}`} />{t}: <b className="text-ink tabular-nums">{n}</b></li>)}
+        <li className="flex items-center gap-1.5"><Flag className="size-4 shrink-0 fill-pen text-pen" />Đánh dấu: <b className="text-ink tabular-nums">{qs.filter((x) => state[x.id].flagged).length}</b></li>
+      </ul>
     </>
   )
   return (
-    <>
+    <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-10 border-b border-line bg-white">
         <div className="page flex items-center gap-3 py-2.5">
           <h1 className="min-w-0 flex-1 truncate font-bold">{a.title}</h1>
@@ -140,28 +145,28 @@ function Player({ a }: { a: Attempt & { loaded: number } }) {
           {left !== null && <span role="timer" className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-bold tabular-nums ${left < 300 ? 'bg-pen-wash text-pen' : 'bg-brand-wash text-brand'}`}><Clock className="size-4" />{clock(left)}</span>}
           <Button busy={busy} onClick={finish} className="max-lg:hidden">Nộp bài</Button>
         </div>
-        <div className="h-1 bg-brand-wash"><div className="h-full bg-brand transition-[width]" style={{ width: `${(done / qs.length) * 100}%` }} /></div>
+        <div className="flex h-1 bg-brand-wash"><div className="h-full bg-brand transition-[width]" style={{ width: `${(done / qs.length) * 100}%` }} /><div className="h-full bg-marker transition-[width]" style={{ width: `${(part / qs.length) * 100}%` }} /></div>
       </header>
-      <div className="page grid items-start gap-5 py-5 pb-28 lg:grid-cols-[1fr_290px] 2xl:grid-cols-[1fr_340px]">
-        <main className="card p-4 sm:p-7">
+      <div className="page grid flex-1 gap-5 py-5 max-lg:pb-24 lg:grid-cols-[1fr_290px] 2xl:grid-cols-[1fr_340px]">
+        <main className="card flex flex-col p-4 sm:p-7">
           <div className="mb-4 flex items-center justify-between gap-3">
             <p><b className="text-lg">Câu {at + 1}</b> <span className="text-sm text-soft">/ {qs.length} · {KINDS[q.kind]} · {num(q.points)} điểm</span></p>
-            <button type="button" aria-pressed={cur.flagged} onClick={() => change({ flagged: !cur.flagged })} className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold ${cur.flagged ? 'bg-marker' : 'text-soft hover:bg-marker-wash'}`}><Flag className="size-4" /><span className="whitespace-nowrap max-sm:sr-only">{cur.flagged ? 'Đã đánh dấu' : 'Đánh dấu'}</span></button>
+            <button type="button" aria-pressed={cur.flagged} onClick={() => change({ flagged: !cur.flagged })} className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold ${cur.flagged ? 'bg-pen-wash text-pen' : 'text-soft hover:bg-pen-wash'}`}><Flag className="size-4" /><span className="whitespace-nowrap max-sm:sr-only">{cur.flagged ? 'Đã đánh dấu' : 'Đánh dấu'}</span></button>
           </div>
-          <QuestionView key={q.id} q={q} value={cur.response} onChange={over || busy ? undefined : (response) => change({ response })} />
-          <div className="mt-8 flex justify-between max-lg:hidden">
+          <div className="mb-8"><QuestionView key={q.id} q={q} value={cur.response} onChange={over || busy ? undefined : (response) => change({ response })} /></div>
+          <div className="mt-auto flex justify-between border-t border-line pt-5 max-lg:hidden">
             <Button look="outline" disabled={!at} onClick={() => go(at - 1)}><ChevronLeft className="size-4" />Câu trước</Button>
             <Button look="soft" disabled={at === qs.length - 1} onClick={() => go(at + 1)}>Câu sau<ChevronRight className="size-4" /></Button>
           </div>
         </main>
-        <aside className="card sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto p-4 max-lg:hidden">{board}<p className="text-sm text-soft">Đã trả lời {done}/{qs.length} câu</p></aside>
+        <aside className="card p-4 max-lg:hidden"><div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto p-1.5">{board}</div></aside>
       </div>
       <div className="fixed inset-x-0 bottom-0 z-10 flex gap-2 border-t border-line bg-white px-4 pt-2.5 pb-[calc(.625rem+env(safe-area-inset-bottom))] lg:hidden">
         <Button look="outline" aria-label="Câu trước" disabled={!at} onClick={() => go(at - 1)}><ChevronLeft className="size-5" /></Button>
-        <Button look="soft" className="flex-1" onClick={() => setMap(true)}><LayoutGrid className="size-4" />{done}/{qs.length} câu</Button>
+        <Button look="soft" className="flex-1" onClick={() => setMap(true)}><LayoutGrid className="size-4" />{done}/{qs.length} câu{part > 0 && <span className="rounded-md bg-marker px-1.5 text-xs text-ink">{part} chưa đủ</span>}</Button>
         {at === qs.length - 1 ? <Button busy={busy} onClick={finish}>Nộp bài</Button> : <Button look="outline" aria-label="Câu sau" onClick={() => go(at + 1)}><ChevronRight className="size-5" /></Button>}
       </div>
       {map && <Modal title="Danh sách câu" onClose={() => setMap(false)}>{board}<Button busy={busy} className="w-full" onClick={finish}>Nộp bài</Button></Modal>}
-    </>
+    </div>
   )
 }

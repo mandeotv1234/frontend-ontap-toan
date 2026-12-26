@@ -3,16 +3,16 @@ import { ArrowLeft, ChevronRight, Dumbbell, FileCheck, Flame, Gauge, RotateCcw, 
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AiProgress } from '../components/AiProgress'
-import { RateBars, ScoreLine } from '../components/charts'
+import { Histogram, KindBars, RateBars, ScoreLine, Weeks } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
-import { Badge, Button, Empty, Field, Hero, LinkButton, Load, Modal, PageTitle, Section, Stat, useAction } from '../components/ui'
+import { Badge, Button, Empty, Field, Hero, LinkButton, Load, Modal, PageTitle, Section, Stat, useAction, useUi } from '../components/ui'
 import { api } from '../lib/api'
-import { duration, KINDS, LEVELS, num, when } from '../lib/format'
+import { CATEGORIES, duration, KINDS, LEVELS, num, pct, when, type Category } from '../lib/format'
 import type { AiStatus, Kind, Level, Stats } from '../lib/types'
 import { useAiJob } from '../lib/useAiJob'
 
-interface Task { id: string; title: string; duration_min: number | null; class_id: string; class_name: string; opens_at: string; closes_at: string | null; max_attempts: number; questions: number; used: number; best: number | null; open_id: string | null; last_id: string | null; practiced: number; practice_id: string | null }
+interface Task { id: string; title: string; category: Category | null; duration_min: number | null; class_id: string; class_name: string; opens_at: string; closes_at: string | null; max_attempts: number; questions: number; used: number; best: number | null; open_id: string | null; last_id: string | null; done: number; practiced: number; practice_id: string | null }
 interface Room { id: string; name: string; grade: number; teacher: string | null; exams: number }
 const useTasks = () => useQuery({ queryKey: ['tasks'], queryFn: () => api.get<Task[]>('/student/assignments') })
 const useRooms = () => useQuery({ queryKey: ['rooms'], queryFn: () => api.get<Room[]>('/student/classes') })
@@ -25,24 +25,40 @@ const useStart = () => {
 const isClosed = (t: Task) => !!t.closes_at && Date.parse(t.closes_at) <= Date.now()
 const isSoon = (t: Task) => Date.parse(t.opens_at) > Date.now()
 
-/** Hai cách làm một bài: luyện không giờ hoặc thi có giờ. */
+/** Hai cách làm một bài: luyện không giờ hoặc thi có giờ. Chọn xong còn một bước xác nhận mới vào làm. */
 function ChooseMode({ t, onClose }: { t: Task; onClose: () => void }) {
   const start = useStart()
+  const [pick, setPick] = useState<'practice' | 'start'>()
   const left = t.max_attempts - t.used
   const why = !t.duration_min ? 'Đề này chưa đặt thời gian' : isClosed(t) ? 'Bài thi đã đóng' : left <= 0 ? 'Bạn đã dùng hết lượt thi' : ''
   const box = 'flex w-full items-start gap-4 rounded-2xl border-2 p-4 text-left transition'
   const icon = 'grid size-12 shrink-0 place-items-center rounded-xl'
+  if (pick) {
+    const timed = pick === 'start'
+    const facts = [['Số câu', `${t.questions} câu`], ['Thời gian', timed ? `${t.duration_min} phút` : 'Không giới hạn'], ['Lượt thi', timed ? `Lần ${t.used + 1} trong ${t.max_attempts}` : 'Không mất lượt'], ['Tính vào điểm lớp', timed ? 'Có' : 'Không']]
+    return (
+      <Modal title={timed ? 'Vào thi ngay?' : t.practice_id ? 'Luyện tiếp bài đang dở?' : 'Bắt đầu luyện thi?'} onClose={onClose}>
+        <div className="flex items-center gap-3"><span className={`${icon} ${timed ? 'bg-brand-wash text-brand' : 'bg-good-wash text-good'}`}>{timed ? <Timer className="size-6" /> : <Dumbbell className="size-6" />}</span><p className="font-bold">{t.title}</p></div>
+        <dl className="mt-4 grid grid-cols-2 gap-2">{facts.map(([k, v]) => <div key={k} className="rounded-xl bg-paper px-3 py-2.5"><dt className="text-xs text-soft">{k}</dt><dd className="font-bold">{v}</dd></div>)}</dl>
+        {timed && <p className="mt-4 rounded-xl bg-marker-wash px-3 py-2.5 text-sm">Đồng hồ chạy ngay khi vào thi và không dừng lại, kể cả khi đóng trang. Hết giờ bài tự nộp.</p>}
+        <div className="mt-5 flex justify-end gap-2">
+          <Button look="outline" disabled={start.isPending} onClick={() => setPick(undefined)}>Quay lại</Button>
+          <Button autoFocus busy={start.isPending} onClick={() => start.mutate(`/student/assignments/${t.id}/${pick}`)}>{timed ? 'Vào thi' : t.practice_id ? 'Luyện tiếp' : 'Bắt đầu luyện'}</Button>
+        </div>
+      </Modal>
+    )
+  }
   return (
     <Modal title={t.title} onClose={onClose}>
       <p className="mb-4 text-sm text-soft">{t.questions} câu. Bạn muốn làm bài theo cách nào?</p>
       <div className="grid gap-3">
-        <button type="button" disabled={start.isPending} onClick={() => start.mutate(`/student/assignments/${t.id}/practice`)} className={`${box} border-line hover:border-good hover:bg-good-wash disabled:opacity-60`}>
+        <button type="button" onClick={() => setPick('practice')} className={`${box} border-line hover:border-good hover:bg-good-wash`}>
           <span className={`${icon} bg-good-wash text-good`}><Dumbbell className="size-6" /></span>
           <span><b className="text-lg">{t.practice_id ? 'Luyện thi tiếp' : 'Luyện thi'}</b><span className="mt-0.5 block text-sm text-soft">Không tính thời gian, làm bao nhiêu lần cũng được, không tính vào điểm lớp.</span></span>
         </button>
-        <button type="button" disabled={!!why || start.isPending} onClick={() => start.mutate(`/student/assignments/${t.id}/start`)} className={`${box} ${why ? 'border-line bg-paper opacity-70' : 'border-brand/40 hover:border-brand hover:bg-brand-wash disabled:opacity-60'}`}>
+        <button type="button" disabled={!!why} onClick={() => setPick('start')} className={`${box} ${why ? 'border-line bg-paper opacity-70' : 'border-brand/40 hover:border-brand hover:bg-brand-wash'}`}>
           <span className={`${icon} bg-brand-wash text-brand`}><Timer className="size-6" /></span>
-          <span><b className="text-lg">Thi có tính giờ{t.duration_min && `: ${t.duration_min} phút`}</b><span className="mt-0.5 block text-sm text-soft">{why || `Đồng hồ chạy ngay khi bấm và không dừng lại, hết giờ tự nộp bài. Còn ${left} lượt.`}</span></span>
+          <span><b className="text-lg">Thi có tính giờ{t.duration_min && `: ${t.duration_min} phút`}</b><span className="mt-0.5 block text-sm text-soft">{why || `Hết giờ tự nộp bài, tính vào điểm lớp. Còn ${left} lượt.`}</span></span>
         </button>
       </div>
     </Modal>
@@ -57,6 +73,7 @@ function TaskCard({ t, showClass }: { t: Task; showClass?: boolean }) {
         <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex flex-wrap gap-1.5">
             {showClass && <Badge tone="blue">{t.class_name}</Badge>}
+            {t.category && <Badge>{CATEGORIES[t.category]}</Badge>}
             {t.open_id ? <Badge tone="red">Đang thi</Badge> : soon ? <Badge tone="yellow">Mở lúc {when(t.opens_at)}</Badge> : t.used ? <Badge tone="green">Đã thi</Badge> : closed ? <Badge>Đã đóng</Badge> : <Badge tone="blue">Chưa thi</Badge>}
             {t.practice_id ? <Badge tone="yellow">Đang luyện dở</Badge> : t.practiced > 0 && <Badge>Đã luyện {t.practiced} lần</Badge>}
             {t.closes_at && !closed && <Badge>Hạn {when(t.closes_at)}</Badge>}
@@ -68,7 +85,7 @@ function TaskCard({ t, showClass }: { t: Task; showClass?: boolean }) {
       </div>
       <div className="flex flex-wrap gap-2">
         {t.open_id ? <LinkButton to={`/lam-bai/${t.open_id}`} look="marker" className="flex-1">Thi tiếp</LinkButton> : <Button className="flex-1" disabled={soon} onClick={() => setOpen(true)}>{soon ? 'Chưa mở' : 'Làm bài'}</Button>}
-        {t.last_id && <LinkButton to={`/bai-lam/${t.last_id}`} look="outline">Xem bài thi</LinkButton>}
+        {t.last_id && <LinkButton to={`/bai-lam/${t.last_id}`} look="outline">{t.done > 1 ? `Xem ${t.done} lần làm` : 'Xem bài làm'}</LinkButton>}
       </div>
       {open && <ChooseMode t={t} onClose={() => setOpen(false)} />}
     </li>
@@ -122,6 +139,8 @@ export function StudentClass() {
   const rooms = useRooms()
   const tasks = useTasks()
   const c = rooms.data?.find((x) => x.id === id)
+  const [cat, setCat] = useState('')
+  const [find, setFind] = useState('')
   if (rooms.data && !c) return <Empty title="Không có lớp này"><LinkButton to="/">Về trang chủ</LinkButton></Empty>
   return (
     <>
@@ -129,8 +148,21 @@ export function StudentClass() {
       <PageTitle title={c ? `Lớp ${c.name}` : 'Lớp'} note={c?.teacher && `Thầy cô phụ trách: ${c.teacher}`} />
       <Load q={tasks} shape="cards">{(all) => {
         const rank = (t: Task) => (t.open_id ? 0 : isSoon(t) ? 2 : isClosed(t) ? 4 : t.used ? 3 : 1)
-        const list = all.filter((t) => t.class_id === id).toSorted((a, b) => rank(a) - rank(b))
-        return list.length ? <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{list.map((t) => <TaskCard key={t.id} t={t} />)}</ul>
+        const here = all.filter((t) => t.class_id === id)
+        const groups = [['', 'Tất cả'], ...Object.entries(CATEGORIES), ['khac', 'Khác']].map(([k, label]) => ({ k, label, n: here.filter((t) => !k || (t.category ?? 'khac') === k).length })).filter((g) => g.n)
+        const word = find.trim().toLowerCase()
+        const list = here.filter((t) => (!cat || (t.category ?? 'khac') === cat) && t.title.toLowerCase().includes(word)).toSorted((a, b) => rank(a) - rank(b))
+        return here.length ? (
+          <>
+            {here.length > 6 && (
+              <div className="mb-5 flex flex-wrap items-center gap-3">
+                {groups.length > 2 && <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="group" aria-label="Nhóm đề">{groups.map((g) => <button key={g.k} type="button" aria-pressed={cat === g.k} onClick={() => setCat(g.k)} className={`min-h-10 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition ${cat === g.k ? 'bg-brand text-white' : 'border border-line bg-white text-soft hover:border-brand hover:text-brand'}`}>{g.label} <span className="tabular-nums opacity-75">{g.n}</span></button>)}</div>}
+                <input className="field sm:ml-auto sm:max-w-xs" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên trường, sở, năm" value={find} onChange={(e) => setFind(e.target.value)} />
+              </div>
+            )}
+            {list.length ? <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{list.map((t) => <TaskCard key={t.id} t={t} />)}</ul> : <p className="text-sm text-soft">Không có đề nào khớp.</p>}
+          </>
+        )
           : <Empty title="Lớp chưa có bài thi nào"><span>Thầy cô giao bài là thấy ngay ở đây. Trong lúc chờ, bạn tự luyện theo chuyên đề nhé.</span><LinkButton to="/luyen-tap">Luyện tập</LinkButton></Empty>
       }}</Load>
     </>
@@ -145,6 +177,7 @@ export function Practice() {
   const topics = useQuery({ queryKey: ['topics'], queryFn: () => api.get<Record<string, string[]>>('/topics'), staleTime: Infinity })
   const ai = useQuery({ queryKey: ['ai'], queryFn: () => api.get<AiStatus>('/ai/status') })
   const start = useAction((b: object) => api.post<{ id: string }>('/student/practice', b), { done: (r) => nav(`/lam-bai/${r.id}`) })
+  const { confirm } = useUi()
   const begin = useStart()
   const job = useAiJob((exam) => begin.mutate(`/student/practice/${exam}/start`))
   const stats = useStats()
@@ -154,7 +187,7 @@ export function Practice() {
       <PageTitle title="Luyện tập" note="Nộp xong là xem được lời giải và hỏi AI từng câu." />
       <div className="grid gap-5 lg:grid-cols-2">
         <Section title="Chọn từ kho câu hỏi">
-          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); start.mutate({ grade, topic: f.get('topic'), level: f.get('level'), count: Number(f.get('count')), duration_min: Number(f.get('minutes')) || null }) }}>
+          <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget), m = f.get('minutes'); if (await confirm({ title: 'Bắt đầu luyện tập?', body: `${f.get('topic') || 'Tất cả chuyên đề'}, ${f.get('count')} câu. ${m ? `Đồng hồ ${m} phút chạy ngay khi vào làm.` : 'Không tính thời gian.'}`, action: 'Bắt đầu' })) start.mutate({ grade, topic: f.get('topic'), level: f.get('level'), count: Number(f.get('count')), duration_min: Number(f.get('minutes')) || null }) }}>
             <Field label="Khối lớp"><div className="grid grid-cols-3 gap-2">{[10, 11, 12].map((g) => <button key={g} type="button" aria-pressed={g === grade} onClick={() => setGrade(g)} className={`min-h-11 rounded-xl text-sm font-bold ${g === grade ? 'bg-brand text-white' : 'border border-line text-soft'}`}>Lớp {g}</button>)}</div></Field>
             <Field label="Chuyên đề"><select key={grade} className="field" name="topic"><option value="">Tất cả chuyên đề</option>{topics.data?.[grade]?.map((t) => <option key={t}>{t}</option>)}</select></Field>
             <div className="grid grid-cols-3 gap-3">
@@ -176,6 +209,19 @@ export function Practice() {
           </Section>
         )}
       </div>
+      <Section title={`Luyện nhanh 10 câu theo chuyên đề lớp ${grade}`} className="mt-5">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {topics.data?.[grade]?.map((t) => {
+            const r = stats.data?.topics.find((x) => x.topic === t)
+            return (
+              <li key={t}><button type="button" disabled={start.isPending} className="card-link flex h-full w-full items-center gap-3 p-4 text-left" onClick={async () => { if (await confirm({ title: 'Bắt đầu luyện tập?', body: `${t}, 10 câu. Không tính thời gian.`, action: 'Bắt đầu' })) start.mutate({ grade, topic: t, level: '', count: 10, duration_min: null }) }}>
+                <span className="min-w-0 flex-1"><b className="block text-sm">{t}</b>{r ? <span className="mt-2 flex items-center gap-2 text-xs text-soft"><span className="h-2 flex-1 overflow-hidden rounded bg-brand-wash"><span className="grow block h-full rounded-r bg-chart" style={{ width: `${r.rate * 100}%` }} /></span>đúng {pct(r.rate)}</span> : <span className="mt-1 block text-xs text-soft">Chưa luyện phần này</span>}</span>
+                <ChevronRight className="size-5 shrink-0 text-soft" />
+              </button></li>
+            )
+          })}
+        </ul>
+      </Section>
     </>
   )
 }
@@ -247,8 +293,11 @@ export function StatsPanel({ s }: { s: Stats }) {
       <StatRow s={s} />
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Section title="Điểm các bài gần đây"><ScoreLine points={s.series} link={(id) => `/bai-lam/${id}`} /></Section>
+        <Section title="Số bài làm mỗi tuần"><Weeks weeks={s.weeks} /></Section>
+        <Section title="Phổ điểm của các bài đã làm"><Histogram scores={s.series.map((p) => p.score)} unit="bài" /></Section>
+        <Section title="Kết quả theo dạng câu"><KindBars kinds={s.kinds} /></Section>
         <Section title="Tỉ lệ đúng theo mức độ"><RateBars items={s.levels.map((l) => ({ ...l, label: LEVELS[l.level] }))} /></Section>
-        <Section title="Tỉ lệ đúng theo chuyên đề, yếu nhất trước" className="lg:col-span-2"><RateBars items={s.topics.map((t) => ({ ...t, label: t.topic }))} /></Section>
+        <Section title="Tỉ lệ đúng theo chuyên đề, yếu nhất trước"><RateBars items={s.topics.map((t) => ({ ...t, label: t.topic }))} /></Section>
       </div>
     </>
   )

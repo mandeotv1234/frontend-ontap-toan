@@ -36,13 +36,13 @@ export function CreateExam() {
   return (
     <>
       <PageTitle title={u.grade ? `Tạo đề mới cho lớp ${u.grade}` : 'Tạo đề mới'} />
-      <div className="grid items-start gap-5 xl:grid-cols-[1fr_360px]">
+      <div className="fill max-xl:min-h-0! grid gap-5 xl:grid-cols-[1fr_360px]">
       {job.running ? <AiProgress step={job.step} seconds={job.seconds} /> : (
-        <section className="grid-paper rounded-2xl border border-line p-3 sm:p-5">
-          <div className="rounded-xl bg-white p-4 sm:p-6">
+        <section className="grid-paper flex rounded-2xl border border-line p-3 sm:p-5">
+          <div className="flex min-w-0 flex-1 flex-col rounded-xl bg-white p-4 sm:p-6">
             <label htmlFor="prompt" className="text-xl font-extrabold">Thầy cô cần đề như thế nào?</label>
             <p className="mt-1 text-sm text-soft">Nêu chuyên đề, số câu, mức độ, thời gian. Điều gì không nêu thì AI tự chọn.</p>
-            <textarea id="prompt" className="field mt-4 min-h-36 sm:text-base xl:min-h-48" maxLength={4000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={`Đề ôn tập 45 phút về ${TOPICS[Number(grade) || 12]}: 10 câu trắc nghiệm, 2 câu đúng sai, 3 câu trả lời ngắn, có một bài toán thực tế`} />
+            <textarea id="prompt" className="field mt-4 min-h-36 flex-1 resize-none sm:text-base xl:min-h-48" maxLength={4000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={`Đề ôn tập 45 phút về ${TOPICS[Number(grade) || 12]}: 10 câu trắc nghiệm, 2 câu đúng sai, 3 câu trả lời ngắn, có một bài toán thực tế`} />
             <div className="mt-3 flex flex-wrap gap-2">{samples(Number(grade) || 12).map(([n, p]) => <button key={n} type="button" onClick={() => setPrompt(p)} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:border-brand hover:text-brand">{n}</button>)}</div>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               {!u.grade && <select className="field w-40" aria-label="Khối lớp" value={grade} onChange={(e) => setGrade(e.target.value)}><option value="">Theo mô tả</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>}

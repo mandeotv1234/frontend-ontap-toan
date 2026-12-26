@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react'
+import { Check, TriangleAlert, X } from 'lucide-react'
 import { KINDS, LETTERS } from '../lib/format'
 import type { Answer, Kind } from '../lib/types'
 import { MathText } from './MathText'
@@ -13,10 +13,12 @@ interface Props {
 export function QuestionView({ q, value, onChange, answer }: Props) {
   const review = answer !== undefined
   const tf = Array.isArray(value) ? value : [null, null, null, null]
+  // Đã chọn vài ý mà còn sót thì tô vàng các ý chưa chọn.
+  const missing = !review && Array.isArray(value) && value.some((x) => x !== null) ? tf.flatMap((x, i) => (x === null ? ['abcd'[i]] : [])) : []
   const mark = (ok: boolean) => (ok ? 'border-good bg-good-wash' : 'border-pen bg-pen-wash')
   return (
     <div className="@container space-y-5">
-      <MathText className="text-base sm:text-[17px]">{q.stem}</MathText>
+      <MathText className="text-base sm:text-[17px] 2xl:text-lg">{q.stem}</MathText>
       {q.kind === 'mcq' && (
         <div className="grid gap-2.5 @3xl:grid-cols-2" role="radiogroup" aria-label="Các phương án">
           {q.options.map((o, i) => {
@@ -38,7 +40,7 @@ export function QuestionView({ q, value, onChange, answer }: Props) {
           {q.options.map((o, i) => {
             const right = Array.isArray(answer) ? answer[i] : undefined
             return (
-              <div key={i} role="radiogroup" aria-label={`Ý ${'abcd'[i]}`} className={`flex flex-col gap-2.5 rounded-xl border-2 p-3 sm:flex-row sm:items-center ${review ? mark(tf[i] === right) : tf[i] !== null ? 'border-brand/50 bg-brand-wash/50' : 'border-line bg-white'}`}>
+              <div key={i} role="radiogroup" aria-label={`Ý ${'abcd'[i]}`} className={`flex flex-col gap-2.5 rounded-xl border-2 p-3 sm:flex-row sm:items-center ${review ? mark(tf[i] === right) : tf[i] !== null ? 'border-brand/50 bg-brand-wash/50' : missing.length ? 'border-[#e0a800] bg-marker-wash' : 'border-line bg-white'}`}>
                 <div className="flex min-w-0 flex-1 gap-2"><b className="text-soft">{'abcd'[i]})</b><MathText className="min-w-0 flex-1">{o}</MathText></div>
                 <div className="flex shrink-0 items-center gap-2">
                   {[true, false].map((v) => (
@@ -52,6 +54,7 @@ export function QuestionView({ q, value, onChange, answer }: Props) {
               </div>
             )
           })}
+          {missing.length > 0 && <p role="status" className="flex items-center gap-2 text-sm font-semibold text-[#7a5700]"><TriangleAlert className="size-4 shrink-0" />Còn ý {missing.join(', ')} chưa chọn</p>}
         </div>
       )}
       {q.kind === 'short' && !review && (

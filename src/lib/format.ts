@@ -27,7 +27,13 @@ export function toLocal(iso: string | null) {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 export const fromLocal = (v: string) => (v ? new Date(v).toISOString() : null)
-export const answered = (a: Answer | undefined) => (Array.isArray(a) ? a.some((x) => x !== null) : a !== null && a !== undefined && a !== '')
+/** Câu đúng/sai mới chọn vài ý là làm dở, chưa tính là xong. */
+export function progress(a: Answer | undefined): 'none' | 'part' | 'full' {
+  if (Array.isArray(a)) return a.every((x) => x !== null) ? 'full' : a.some((x) => x !== null) ? 'part' : 'none'
+  return a !== null && a !== undefined && a !== '' ? 'full' : 'none'
+}
+export const CATEGORIES = { hk1: 'Học kì I', hk2: 'Học kì II', tn: 'Ôn thi tốt nghiệp' }
+export type Category = keyof typeof CATEGORIES
 /** Câu mới bắt đầu bằng = + - @ sẽ bị Excel hiểu là công thức, nên thêm dấu nháy. */
 export function downloadCsv(name: string, rows: (string | number | null)[][]) {
   const cell = (v: string | number | null) => {

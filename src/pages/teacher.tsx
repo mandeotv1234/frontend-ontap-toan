@@ -1,21 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
 import { CirclePlay, Download, FileText, Gauge, Plus, Sparkles, Users } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { AssignForm } from '../components/AssignForm'
-import { Histogram, RateBars } from '../components/charts'
+import { Columns, Histogram, RateBars, Weeks } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
 import { Avatar, Badge, Button, Empty, Hero, LinkButton, Load, Modal, PageTitle, Section, Stat, useAction, useUi } from '../components/ui'
 import { api } from '../lib/api'
-import { downloadCsv, duration, KINDS, LETTERS, LEVELS, num, pct, when } from '../lib/format'
-import type { Answer, Assignment, ClassRow, ExamRow, Kind, Level, Rate, Stats } from '../lib/types'
+import { CATEGORIES, day, downloadCsv, duration, KINDS, LETTERS, LEVELS, num, pct, when } from '../lib/format'
+import type { Answer, Assignment, ClassRow, ExamRow, Kind, Level, Rate, Stats, Week } from '../lib/types'
 import { StatsPanel } from './student'
 
 const rates = (t: Rate[]) => t.map((x) => ({ ...x, label: x.topic }))
 
 interface Home {
-  classes: number; students: number; exams: number; active: number; average: number | null; topics: Rate[]
+  classes: number; students: number; exams: number; active: number; average: number | null; topics: Rate[]; scores: { score: number }[]; weeks: Week[]
   recent: { id: string; student: string; title: string; score: number; submitted_at: string }[]
   assignments: { id: string; title: string; class_name: string; closes_at: string | null; students: number; submitted: number; average: number | null }[]
 }
@@ -37,6 +37,12 @@ export function TeacherHome() {
           {!h.classes && u.role === 'teacher' ? <div className="mt-5"><Empty title="Tài khoản chưa được phân lớp">Hãy báo quản trị viên chọn lớp cho thầy cô.</Empty></div> : !h.exams ? (
             <div className="mt-5"><Empty title="Bắt đầu với hai bước"><ol className="list-decimal space-y-1 pl-5 text-left"><li>Tạo đề bằng AI hoặc soạn tay, kiểm tra rồi duyệt.</li><li>Giao đề cho lớp, học sinh thấy ngay và thầy cô theo dõi kết quả.</li></ol><div className="flex gap-2"><LinkButton to="/de/moi">Tạo đề</LinkButton></div></Empty></div>
           ) : (
+            <div className="mt-5 grid gap-5 lg:grid-cols-2">
+              <Section title="Bài học sinh nộp mỗi tuần"><Weeks weeks={h.weeks} /></Section>
+              <Section title="Phổ điểm 30 ngày qua"><Histogram scores={h.scores.map((s) => s.score)} unit="bài" /></Section>
+            </div>
+          )}
+          {h.exams > 0 && (
             <div className="mt-5 grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
               <Section title="Bài đã giao gần đây">
                 <ul className="divide-y divide-line">
@@ -64,18 +70,19 @@ export function Exams() {
   const q = useQuery({ queryKey: ['exams'], queryFn: () => api.get<ExamRow[]>('/exams') })
   const [find, setFind] = useState('')
   const [grade, setGrade] = useState('')
+  const [cat, setCat] = useState('')
   return (
     <>
       <PageTitle title="Đề thi"><LinkButton to="/de/moi"><Plus className="size-4" />Tạo đề</LinkButton></PageTitle>
       <Load q={q} shape="cards">{(all) => {
-        const list = all.filter((e) => e.title.toLowerCase().includes(find.toLowerCase()) && (!grade || e.grade === +grade))
+        const list = all.filter((e) => e.title.toLowerCase().includes(find.toLowerCase()) && (!grade || e.grade === +grade) && (!cat || (e.category ?? 'khac') === cat))
         return all.length ? (
           <>
-            <div className="mb-4 flex gap-2"><input className="field max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => setFind(e.target.value)} />{!mine && <select className="field w-32" aria-label="Khối" value={grade} onChange={(e) => setGrade(e.target.value)}><option value="">Mọi khối</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>}</div>
+            <div className="mb-4 flex flex-wrap gap-2"><input className="field sm:max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => setFind(e.target.value)} />{!mine && <select className="field w-32" aria-label="Khối" value={grade} onChange={(e) => setGrade(e.target.value)}><option value="">Mọi khối</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>}<select className="field w-48" aria-label="Nhóm đề" value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Mọi nhóm đề</option>{Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="khac">Khác</option></select></div>
             <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {list.map((e) => (
                 <li key={e.id}><Link to={`/de/${e.id}`} className="card-link h-full p-4">
-                  <div className="mb-2 flex flex-wrap gap-1.5"><Badge tone="blue">Lớp {e.grade}</Badge>{e.status === 'published' ? <Badge tone="green">Đã duyệt</Badge> : <Badge>Bản nháp</Badge>}{e.flags > 0 && <Badge tone="yellow">{e.flags} câu cần kiểm tra</Badge>}</div>
+                  <div className="mb-2 flex flex-wrap gap-1.5"><Badge tone="blue">Lớp {e.grade}</Badge>{e.category && <Badge>{CATEGORIES[e.category]}</Badge>}{e.status === 'published' ? <Badge tone="green">Đã duyệt</Badge> : <Badge>Bản nháp</Badge>}{e.flags > 0 && <Badge tone="yellow">{e.flags} câu cần kiểm tra</Badge>}</div>
                   <h2 className="font-bold">{e.title}</h2>
                   <p className="mt-1 text-sm text-soft">{e.questions} câu{e.duration_min ? ` · ${e.duration_min} phút` : ''} · {e.attempts} bài nộp · sửa {when(e.updated_at)}</p>
                 </Link></li>
@@ -94,7 +101,7 @@ export function Classes() {
   return (
     <>
       <PageTitle title="Lớp học" />
-      <Load q={q} shape="cards">{(list) => list.length ? (
+      <Load q={q} shape="cards">{(list) => list.length === 1 ? <Navigate to={`/lop/${list[0].id}`} replace /> : list.length ? (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {list.map((c) => <li key={c.id}><Link to={`/lop/${c.id}`} className="card-link p-5"><div className="flex items-center justify-between"><h2 className="text-xl font-extrabold">{c.name}</h2><Badge tone="blue">Khối {c.grade}</Badge></div><p className="mt-2 text-sm text-soft">{c.students} học sinh · {c.assignments} bài đã giao</p></Link></li>)}
         </ul>
@@ -113,12 +120,16 @@ export function ClassPage() {
   const q = useQuery({ queryKey: ['class', id], queryFn: () => api.get<ClassInfo>(`/classes/${id}`) })
   const kick = useAction((s: string) => api.del(`/classes/${id}/members/${s}`), { refresh: [['class', id], ['classes']], ok: 'Đã đưa ra khỏi lớp' })
   return (
-    <Load q={q}>{(c) => (
+    <Load q={q}>{(c) => {
+      const done = c.assignments.filter((a) => a.average !== null).slice(0, 12).reverse()
+      return (
       <>
         <PageTitle title={`Lớp ${c.name}`} note={`${c.members.length} học sinh đã làm bài`} />
         <div className="grid gap-5 lg:grid-cols-2">
-          <Section title="Bài đã giao">
-            <ul className="divide-y divide-line">
+          <Section title="Điểm trung bình từng bài">{done.length ? <Columns max={10} axis="Bấm vào cột để xem kết quả bài đó" items={done.map((a) => ({ key: a.id, value: a.average!, text: num(a.average), label: day(a.opens_at), title: `${a.title}: trung bình ${num(a.average)}, ${a.submitted} em nộp`, to: `/ket-qua/${a.id}` }))} /> : <p className="py-6 text-center text-sm text-soft">Có bài nộp sẽ thấy ở đây</p>}</Section>
+          <Section title="Phân bố điểm trung bình của học sinh"><Histogram scores={c.members.flatMap((m) => (m.average === null ? [] : [m.average]))} /></Section>
+          <Section title={`Bài đã giao (${c.assignments.length})`}>
+            <ul className="max-h-[30rem] divide-y divide-line overflow-y-auto pr-1">
               {c.assignments.map((a) => <li key={a.id}><Link to={`/ket-qua/${a.id}`} className="flex items-center gap-3 py-3 hover:text-brand"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-soft">{a.closes_at ? `Hạn ${when(a.closes_at)}` : `Giao ${when(a.opens_at)}`}</p></div><div className="text-right text-sm"><b>{a.submitted}/{c.members.length}</b> nộp<div className="text-soft">TB {num(a.average)}</div></div></Link></li>)}
               {!c.assignments.length && <li className="text-sm text-soft">Chưa giao bài nào. Mở một đề đã duyệt để giao cho lớp.</li>}
             </ul>
@@ -139,7 +150,8 @@ export function ClassPage() {
           </Section>
         </div>
       </>
-    )}</Load>
+      )
+    }}</Load>
   )
 }
 export function StudentPage() {
@@ -177,6 +189,7 @@ export function Results() {
           <div className="mt-5 grid gap-5 lg:grid-cols-2">
             <Section title="Phổ điểm"><Histogram scores={scores} /></Section>
             <Section title="Theo chuyên đề, yếu nhất trước"><RateBars items={rates(r.topics)} /></Section>
+            {r.questions.length > 0 && <Section title="Tỉ lệ đúng từng câu" className="lg:col-span-2"><Columns max={1} axis="Câu. Cột đỏ: dưới 40% số điểm, nên chữa lại trên lớp" items={r.questions.map((x, i) => ({ key: x.id, value: x.rate, text: pct(x.rate), label: String(i + 1), title: `Câu ${i + 1}, ${x.topic}: đúng ${pct(x.rate)}`, bad: x.rate < 0.4 }))} /></Section>}
           </div>
           <Section title="Học sinh" className="mt-5">
             <ul className="grid grid-cols-1 gap-x-10 xl:grid-cols-2 [&>li]:border-b [&>li]:border-line">
