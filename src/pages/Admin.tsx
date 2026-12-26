@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { Activity, Check, FileCheck, Undo2, UserPlus, Users as People } from 'lucide-react'
+import { Activity, Check, FileCheck, Hourglass, Undo2, UserPlus, Users as People } from 'lucide-react'
 import { useDeferredValue, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { CheckedField } from '../components/CheckedField'
 import { Columns } from '../components/charts'
 import { Face } from '../components/Survey'
-import { Avatar, Badge, Button, Empty, Field, LinkButton, Load, Modal, Paged, PageTitle, Section, Stat, useAction, useFilters } from '../components/ui'
+import { Avatar, Badge, Button, Empty, Field, LinkButton, Load, Modal, Paged, PageTitle, Section, Stat, useAction, useFilters, useUi } from '../components/ui'
 import { api } from '../lib/api'
 import { clock, day, num, pct, when } from '../lib/format'
 import { DIFFICULTY, MOODS, WANTS } from '../lib/survey'
@@ -31,7 +31,7 @@ function Pick({ name, label, options }: { name: string; label: string; options: 
 
 interface Live { id: string; student: string; email: string; title: string; class_name: string | null; timed: boolean; started_at: string; deadline_at: string | null; active_at: string; tab_leaves: number; questions: number; answered: number }
 interface Overview {
-  students: number; teachers: number; new_week: number; new_before: number; online: number; active_week: number; submitted: number; submitted_today: number; exams: number
+  students: number; teachers: number; pending: number; new_week: number; new_before: number; online: number; active_week: number; submitted: number; submitted_today: number; exams: number
   feedback_unread: number; feedback_rating: number | null; feedback_count: number; server_now: string
   live: Live[]; days: { day: string; signups: number; submitted: number }[]; newest: { id: string; name: string; email: string; grade: number | null; created_at: string }[]
   comments: { id: string; name: string; rating: number; comment: string; created_at: string }[]
@@ -47,6 +47,7 @@ export function AdminHome() {
         const chart = (key: 'signups' | 'submitted', unit: string) => <Columns small latest items={o.days.map((d) => ({ key: d.day, value: d[key], text: d[key] ? String(d[key]) : '', label: day(d.day), title: `Ngày ${day(d.day)}: ${d[key]} ${unit}` }))} />
         return (
           <>
+            {o.pending > 0 && <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-marker-wash px-4 py-3 sm:px-5"><p className="flex items-center gap-2.5 font-semibold"><Hourglass className="size-5 shrink-0 text-[#7a5700]" />{o.pending} giáo viên đang chờ duyệt</p><LinkButton to="/nguoi-dung?loc=pending" look="marker">Xem và duyệt</LinkButton></div>}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Stat label="Học sinh mới, 7 ngày" value={o.new_week} note={`7 ngày trước đó: ${o.new_before}`} icon={UserPlus} />
               <Stat label="Đang trực tuyến" value={o.online} note={`${o.live.length} bài đang làm`} icon={Activity} />
@@ -90,11 +91,32 @@ export function AdminHome() {
   )
 }
 
-interface Row { id: string; email: string; name: string; role: Role; grade: number | null; active: boolean; created_at: string; last_seen_at: string | null; online: boolean; attempts: number; average: number | null; doing: string | null }
+interface Row { id: string; email: string; name: string; role: Role; grade: number | null; active: boolean; pending: boolean; created_at: string; last_seen_at: string | null; online: boolean; attempts: number; average: number | null; doing: string | null }
+/** Duyệt giáo viên tự đăng ký, chọn luôn lớp phụ trách vì chưa có lớp thì chưa ra đề được. */
+function Approve({ who, onClose }: { who: Row; onClose: () => void }) {
+  const q = useQuery({ queryKey: ['admin', 'classes'], queryFn: () => api.get<Rooms>('/admin/classes') })
+  const [picked, setPicked] = useState('')
+  const { confirm, toast } = useUi()
+  const send = useAction((b: { approve: boolean; class_id?: string }) => api.post(`/admin/users/${who.id}/decision`, b), { refresh: [['admin']], done: (_, b) => { toast(b.approve ? `Đã duyệt ${who.name}` : 'Đã từ chối yêu cầu'); onClose() } })
+  const old = q.data?.teachers.find((t) => t.id === q.data.classes.find((c) => c.id === picked)?.teacher_id)
+  const reject = async () => {
+    if (await confirm({ title: 'Từ chối yêu cầu?', body: `Yêu cầu của ${who.name} (${who.email}) sẽ bị xóa. Người này vẫn đăng ký lại được.`, action: 'Từ chối', danger: true })) send.mutate({ approve: false })
+  }
+  return (
+    <Modal title="Duyệt giáo viên" onClose={onClose}>
+      <div className="flex items-center gap-3"><Avatar name={who.name} /><div className="min-w-0"><p className="font-semibold">{who.name}</p><p className="text-sm wrap-anywhere text-soft">{who.email}</p></div></div>
+      <p className="mt-3 text-sm text-soft">Gửi lúc {when(who.created_at)}{who.grade && <>, xin dạy <b className="text-ink">khối {who.grade}</b></>}. Hãy chắc chắn đây đúng là thầy cô của trường, vì giáo viên xem được bài làm của học sinh trong lớp.</p>
+      <Field label="Giao lớp phụ trách" className="mt-4"><select className="field" value={picked} onChange={(e) => setPicked(e.target.value)}><option value="">Để sau</option>{q.data?.classes.map((c) => <option key={c.id} value={c.id}>Lớp {c.name}{c.teacher_id ? '' : ' (chưa có giáo viên)'}</option>)}</select></Field>
+      <p className={`mt-2 text-sm ${old ? 'font-medium text-pen' : 'text-soft'}`}>{old ? `Lớp này đang do ${old.name} phụ trách. Duyệt xong, ${old.name} sẽ không còn lớp.` : picked ? 'Duyệt xong là vào dạy lớp này được ngay.' : 'Chưa có lớp thì đăng nhập được nhưng chưa ra đề được. Giao lớp sau ở mục Cài đặt.'}</p>
+      <div className="mt-6 flex justify-end gap-2"><Button look="danger" disabled={send.isPending} onClick={reject}>Từ chối</Button><Button busy={send.isPending} onClick={() => send.mutate({ approve: true, class_id: picked || undefined })}>Duyệt</Button></div>
+    </Modal>
+  )
+}
 export function AdminUsers() {
   const f = useFilters()
   const [text, setText] = useState(f.get('tim'))
   const [edit, setEdit] = useState<Row | 'new'>()
+  const [review, setReview] = useState<Row>()
   const path = '/admin/users?' + new URLSearchParams({ q: useDeferredValue(text), role: f.get('vai'), show: f.get('loc'), page: f.get('trang') || '1' })
   const users = useQuery({ queryKey: ['admin', 'users', path], queryFn: () => api.get<{ total: number; items: Row[] }>(path), placeholderData: (p) => p, refetchInterval: 60_000 })
   const save = useAction((b: Record<string, unknown>) => (edit === 'new' ? api.post('/admin/users', b) : api.put(`/admin/users/${(edit as Row).id}`, b)), { refresh: [['admin']], ok: 'Đã lưu tài khoản', done: () => setEdit(undefined) })
@@ -105,24 +127,25 @@ export function AdminUsers() {
         <input className="field" type="search" aria-label="Tìm tài khoản" placeholder="Tìm theo tên hoặc email" value={text} onChange={(e) => { setText(e.target.value); f.set('tim', e.target.value) }} />
         <select className="field lg:w-48" aria-label="Vai trò" value={f.get('vai')} onChange={(e) => f.set('vai', e.target.value)}><option value="">Mọi vai trò</option>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       </div>
-      <div className="mb-4"><Pick name="loc" label="Lọc tài khoản" options={{ '': 'Tất cả', online: 'Đang trực tuyến', doing: 'Đang làm bài', new: 'Mới trong 7 ngày', locked: 'Đã khóa' }} /></div>
+      <div className="mb-4"><Pick name="loc" label="Lọc tài khoản" options={{ '': 'Tất cả', pending: 'Chờ duyệt', online: 'Đang trực tuyến', doing: 'Đang làm bài', new: 'Mới trong 7 ngày', locked: 'Đã khóa' }} /></div>
       <Load q={users} shape="rows">{(d) => d.items.length ? (
         <Paged items={d.items} total={d.total} size={20} unit="tài khoản">{(list) => (
           <ul className="card divide-y divide-line px-4 sm:px-5">
             {list.map((r) => (
               <li key={r.id} className="grid items-center gap-x-6 gap-y-2 py-3.5 max-md:grid-cols-[1fr_auto] md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto]">
                 <div className="flex min-w-0 items-center gap-3"><Avatar name={r.name} /><div className="min-w-0"><p className="truncate font-semibold">{r.name}</p><p className="truncate text-sm text-soft">{r.email}</p></div></div>
-                <div className="flex flex-wrap items-center gap-1.5 max-md:order-3 max-md:col-span-2"><Badge tone={r.role === 'student' ? 'gray' : 'blue'}>{ROLES[r.role]}{r.grade ? ` lớp ${r.grade}` : ''}</Badge>{!r.active && <Badge tone="red">Đã khóa</Badge>}{r.role === 'student' && <span className="text-sm text-soft">{r.attempts ? `${r.attempts} bài, điểm TB ${num(r.average)}` : 'Chưa nộp bài'}</span>}</div>
+                <div className="flex flex-wrap items-center gap-1.5 max-md:order-3 max-md:col-span-2"><Badge tone={r.role === 'student' ? 'gray' : 'blue'}>{ROLES[r.role]}{r.grade ? ` lớp ${r.grade}` : ''}</Badge>{r.pending && <Badge tone="yellow">Chờ duyệt</Badge>}{!r.active && <Badge tone="red">Đã khóa</Badge>}{r.role === 'student' && <span className="text-sm text-soft">{r.attempts ? `${r.attempts} bài, điểm TB ${num(r.average)}` : 'Chưa nộp bài'}</span>}</div>
                 <div className="min-w-0 text-sm text-soft max-md:order-4 max-md:col-span-2">
-                  {r.doing ? <p className="truncate font-semibold text-brand" title={r.doing}>Đang làm: {r.doing}</p> : <p>{r.online ? <Online /> : `Hoạt động: ${ago(r.last_seen_at)}`}</p>}
-                  <p>Tham gia {when(r.created_at)}</p>
+                  {r.doing ? <p className="truncate font-semibold text-brand" title={r.doing}>Đang làm: {r.doing}</p> : !r.pending && <p>{r.online ? <Online /> : `Hoạt động: ${ago(r.last_seen_at)}`}</p>}
+                  <p>{r.pending ? 'Gửi yêu cầu' : 'Tham gia'} {when(r.created_at)}</p>
                 </div>
-                <Button look="outline" aria-label={`Sửa ${r.name}`} onClick={() => setEdit(r)}>Sửa</Button>
+                {r.pending ? <Button aria-label={`Duyệt ${r.name}`} onClick={() => setReview(r)}>Duyệt</Button> : <Button look="outline" aria-label={`Sửa ${r.name}`} onClick={() => setEdit(r)}>Sửa</Button>}
               </li>
             ))}
           </ul>
         )}</Paged>
       ) : <Empty title={d.total ? 'Trang này không còn tài khoản nào' : 'Không có tài khoản nào khớp'}>{d.total > 0 && <Button look="soft" onClick={() => f.set('trang', '')}>Về trang đầu</Button>}</Empty>}</Load>
+      {review && <Approve who={review} onClose={() => setReview(undefined)} />}
       {edit && (
         <Modal title={edit === 'new' ? 'Thêm tài khoản' : edit.name} onClose={() => setEdit(undefined)}>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.currentTarget)); save.mutate({ ...b, active: b.active === 'on', password: b.password || null }) }}>

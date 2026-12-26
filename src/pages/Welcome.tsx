@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { GraduationCap, Hourglass, Presentation } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { CheckedField, NewPassword } from '../components/CheckedField'
 import { Logo } from '../components/Layout'
@@ -10,12 +11,15 @@ import { checkEmail, checkName } from '../lib/validate'
 
 export function Welcome() {
   const [isNew, setNew] = useState(false)
+  const [role, setRole] = useState<'student' | 'teacher'>('student')
+  const [sent, setSent] = useState('')
+  const teach = role === 'teacher'
   const qc = useQueryClient()
-  const go = useAction((b: Record<string, unknown>) => api.post<User>(isNew ? '/auth/register' : '/auth/login', b), { done: (u) => { qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' }); qc.setQueryData(['me'], u) } })
+  const go = useAction((b: Record<string, unknown>) => api.post<User | { pending: true }>(isNew ? '/auth/register' : '/auth/login', b), { done: (u, b) => { if ('pending' in u) return setSent(String(b.email)); qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' }); qc.setQueryData(['me'], u) } })
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = Object.fromEntries(new FormData(e.currentTarget))
-    go.mutate({ ...f, grade: f.grade ? Number(f.grade) : null })
+    go.mutate({ ...f, grade: f.grade ? Number(f.grade) : null, ...(isNew && { role }) })
   }
   return (
     <div className="grid-paper min-h-dvh">
@@ -37,18 +41,32 @@ export function Welcome() {
           </div>
         </div>
         <div className="card w-full max-w-md justify-self-center p-6 shadow-[0_12px_40px_-20px_rgb(20_33_61/.3)] sm:p-8 lg:justify-self-end">
-          <h2 className="text-2xl font-extrabold">{isNew ? 'Tạo tài khoản học sinh' : 'Đăng nhập'}</h2>
+          {sent ? (
+            <div role="status" className="text-center">
+              <span className="mx-auto grid size-16 place-items-center rounded-full bg-marker-wash text-[#7a5700]"><Hourglass className="size-8" /></span>
+              <h2 className="mt-4 text-2xl font-extrabold">Đã gửi yêu cầu</h2>
+              <p className="mt-2 text-soft">Quản trị viên sẽ duyệt tài khoản giáo viên <b className="wrap-anywhere text-ink">{sent}</b>. Duyệt xong, thầy cô đăng nhập bằng email và mật khẩu vừa tạo.</p>
+              <Button className="mt-6 w-full" onClick={() => { setSent(''); setNew(false) }}>Về trang đăng nhập</Button>
+            </div>
+          ) : <>
+          <h2 className="text-2xl font-extrabold">{isNew ? 'Tạo tài khoản' : 'Đăng nhập'}</h2>
+          {isNew && (
+            <div role="group" aria-label="Bạn là" className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-paper p-1">
+              {([['student', 'Học sinh', GraduationCap], ['teacher', 'Giáo viên', Presentation]] as const).map(([k, label, Icon]) => <button key={k} type="button" aria-pressed={role === k} onClick={() => setRole(k)} className={`flex min-h-10 items-center justify-center gap-2 rounded-lg text-sm font-semibold transition ${role === k ? 'bg-white text-brand shadow-sm' : 'text-soft hover:text-ink'}`}><Icon className="size-4" />{label}</button>)}
+            </div>
+          )}
           <form key={isNew ? 'dang-ky' : 'dang-nhap'} className="mt-5 space-y-4" onSubmit={submit}>
             {isNew && <CheckedField label="Họ và tên" name="name" autoComplete="name" check={checkName} />}
             <CheckedField label="Email" name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="email" check={checkEmail} />
             {isNew ? <NewPassword name="password" /> : <CheckedField label="Mật khẩu" name="password" type="password" autoComplete="current-password" check={(v) => (v ? '' : 'Hãy nhập mật khẩu')} />}
-            {isNew && <Field label="Khối lớp"><select className="field" name="grade" defaultValue="12"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field>}
-            <Button type="submit" busy={go.isPending} className="w-full">{isNew ? 'Tạo tài khoản' : 'Đăng nhập'}</Button>
+            {isNew && <Field label={teach ? 'Khối muốn dạy' : 'Khối lớp'}><select className="field" name="grade" defaultValue="12"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field>}
+            <Button type="submit" busy={go.isPending} className="w-full">{isNew ? (teach ? 'Gửi yêu cầu' : 'Tạo tài khoản') : 'Đăng nhập'}</Button>
+            {isNew && teach && <p className="text-center text-sm text-soft">Quản trị viên duyệt xong thầy cô mới đăng nhập được.</p>}
           </form>
           <p className="mt-5 text-center text-sm text-soft">
-            {isNew ? 'Đã có tài khoản?' : 'Học sinh mới?'} <button type="button" className="font-semibold text-brand hover:underline" onClick={() => setNew(!isNew)}>{isNew ? 'Đăng nhập' : 'Tạo tài khoản'}</button>
+            {isNew ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <button type="button" className="font-semibold text-brand hover:underline" onClick={() => setNew(!isNew)}>{isNew ? 'Đăng nhập' : 'Tạo tài khoản'}</button>
           </p>
-          <p className="mt-2 text-center text-xs text-soft">Giáo viên nhận tài khoản từ quản trị viên.</p>
+          </>}
         </div>
       </div>
     </div>
