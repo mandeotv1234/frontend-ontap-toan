@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { CirclePlay, Copy, Download, FileText, Gauge, Plus, Sparkles, Users } from 'lucide-react'
+import { CirclePlay, Download, FileText, Gauge, Plus, Sparkles, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AssignForm } from '../components/AssignForm'
 import { Histogram, RateBars } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
-import { Avatar, Badge, Button, Empty, Field, Hero, LinkButton, Load, Modal, PageTitle, Section, Stat, useAction, useUi } from '../components/ui'
+import { Avatar, Badge, Button, Empty, Hero, LinkButton, Load, Modal, PageTitle, Section, Stat, useAction, useUi } from '../components/ui'
 import { api } from '../lib/api'
 import { downloadCsv, duration, KINDS, LETTERS, LEVELS, num, pct, when } from '../lib/format'
 import type { Answer, Assignment, ClassRow, ExamRow, Kind, Level, Rate, Stats } from '../lib/types'
@@ -27,15 +27,15 @@ export function TeacherHome() {
     <>
       <Hero title={`Chào ${u.name}!`}>
         <form className="mt-4 rounded-2xl bg-white p-2 text-ink shadow-lg sm:flex sm:items-center" onSubmit={(e) => { e.preventDefault(); nav('/de/moi', { state: String(new FormData(e.currentTarget).get('prompt') ?? '') }) }}>
-          <input name="prompt" aria-label="Mô tả đề cần tạo" maxLength={4000} className="w-full rounded-xl px-3 py-2.5 text-base outline-none placeholder:text-soft/80" placeholder="Hôm nay cần đề gì? Ví dụ: 15 phút về đạo hàm lớp 11" />
+          <input name="prompt" aria-label="Mô tả đề cần tạo" maxLength={4000} className="w-full rounded-xl px-3 py-2.5 text-base outline-none placeholder:text-soft/80" placeholder="Hôm nay cần đề gì? Ví dụ: 15 phút, 10 câu, có câu thực tế" />
           <Button type="submit" className="max-sm:mt-1 max-sm:w-full"><Sparkles className="size-4" />Tạo đề</Button>
         </form>
       </Hero>
       <Load q={q} shape="stats">{(h) => (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat icon={Users} label="Học sinh" value={h.students} note={`trong ${h.classes} lớp`} /><Stat icon={FileText} label="Đề thi" value={h.exams} /><Stat icon={CirclePlay} label="Bài đang mở" value={h.active} /><Stat icon={Gauge} label="Điểm trung bình" value={num(h.average)} note="30 ngày qua" /></div>
-          {!h.classes || !h.exams ? (
-            <div className="mt-5"><Empty title="Bắt đầu với ba bước"><ol className="list-decimal space-y-1 pl-5 text-left"><li>Tạo lớp và gửi mã lớp cho học sinh.</li><li>Tạo đề bằng AI hoặc soạn tay, kiểm tra rồi duyệt.</li><li>Giao đề cho lớp và theo dõi kết quả.</li></ol><div className="flex gap-2"><LinkButton to="/lop" look="outline">Tạo lớp</LinkButton><LinkButton to="/de/moi">Tạo đề</LinkButton></div></Empty></div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat icon={Users} label="Học sinh" value={h.students} note={u.grade ? `lớp ${u.grade}` : undefined} /><Stat icon={FileText} label="Đề thi" value={h.exams} /><Stat icon={CirclePlay} label="Bài đang mở" value={h.active} /><Stat icon={Gauge} label="Điểm trung bình" value={num(h.average)} note="30 ngày qua" /></div>
+          {!h.classes && u.role === 'teacher' ? <div className="mt-5"><Empty title="Tài khoản chưa được phân lớp">Hãy báo quản trị viên chọn lớp cho thầy cô.</Empty></div> : !h.exams ? (
+            <div className="mt-5"><Empty title="Bắt đầu với hai bước"><ol className="list-decimal space-y-1 pl-5 text-left"><li>Tạo đề bằng AI hoặc soạn tay, kiểm tra rồi duyệt.</li><li>Giao đề cho lớp, học sinh thấy ngay và thầy cô theo dõi kết quả.</li></ol><div className="flex gap-2"><LinkButton to="/de/moi">Tạo đề</LinkButton></div></Empty></div>
           ) : (
             <div className="mt-5 grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
               <Section title="Bài đã giao gần đây">
@@ -60,6 +60,7 @@ export function TeacherHome() {
 }
 
 export function Exams() {
+  const mine = useUser().grade
   const q = useQuery({ queryKey: ['exams'], queryFn: () => api.get<ExamRow[]>('/exams') })
   const [find, setFind] = useState('')
   const [grade, setGrade] = useState('')
@@ -70,7 +71,7 @@ export function Exams() {
         const list = all.filter((e) => e.title.toLowerCase().includes(find.toLowerCase()) && (!grade || e.grade === +grade))
         return all.length ? (
           <>
-            <div className="mb-4 flex gap-2"><input className="field max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => setFind(e.target.value)} /><select className="field w-32" aria-label="Khối" value={grade} onChange={(e) => setGrade(e.target.value)}><option value="">Mọi khối</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></div>
+            <div className="mb-4 flex gap-2"><input className="field max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => setFind(e.target.value)} />{!mine && <select className="field w-32" aria-label="Khối" value={grade} onChange={(e) => setGrade(e.target.value)}><option value="">Mọi khối</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>}</div>
             <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {list.map((e) => (
                 <li key={e.id}><Link to={`/de/${e.id}`} className="card-link h-full p-4">
@@ -88,30 +89,16 @@ export function Exams() {
   )
 }
 
-function ClassForm({ c, onDone }: { c?: { id: string; name: string; grade: number; archived: boolean }; onDone: (id: string) => void }) {
-  const save = useAction((b: object) => (c ? api.put<{ id?: string }>(`/classes/${c.id}`, b) : api.post<{ id?: string }>('/classes', b)), { refresh: [['classes'], ['class'], ['home']], ok: 'Đã lưu lớp', done: (r) => onDone(r.id ?? c!.id) })
-  return (
-    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); save.mutate({ name: f.get('name'), grade: Number(f.get('grade')), archived: f.get('archived') === 'on' }) }}>
-      <Field label="Tên lớp"><input className="field" name="name" required maxLength={80} placeholder="12A1" defaultValue={c?.name} /></Field>
-      <Field label="Khối"><select className="field" name="grade" defaultValue={c?.grade ?? 12}><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field>
-      {c && <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="archived" defaultChecked={c.archived} className="size-5 accent-brand" />Lưu trữ lớp (học sinh không còn thấy lớp và bài)</label>}
-      <Button type="submit" busy={save.isPending} className="w-full">Lưu lớp</Button>
-    </form>
-  )
-}
 export function Classes() {
   const q = useQuery({ queryKey: ['classes'], queryFn: () => api.get<ClassRow[]>('/classes') })
-  const [add, setAdd] = useState(false)
-  const nav = useNavigate()
   return (
     <>
-      <PageTitle title="Lớp học"><Button onClick={() => setAdd(true)}><Plus className="size-4" />Tạo lớp</Button></PageTitle>
+      <PageTitle title="Lớp học" />
       <Load q={q} shape="cards">{(list) => list.length ? (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {list.map((c) => <li key={c.id}><Link to={`/lop/${c.id}`} className="card-link p-5"><div className="flex items-center justify-between"><h2 className="text-xl font-extrabold">{c.name}</h2>{c.archived ? <Badge>Lưu trữ</Badge> : <Badge tone="blue">Lớp {c.grade}</Badge>}</div><p className="mt-2 text-sm text-soft">{c.students} học sinh · {c.assignments} bài đã giao</p><p className="mt-3 text-sm">Mã lớp <b className="rounded bg-marker-wash px-2 py-0.5 tracking-widest">{c.join_code}</b></p></Link></li>)}
+          {list.map((c) => <li key={c.id}><Link to={`/lop/${c.id}`} className="card-link p-5"><div className="flex items-center justify-between"><h2 className="text-xl font-extrabold">{c.name}</h2><Badge tone="blue">Khối {c.grade}</Badge></div><p className="mt-2 text-sm text-soft">{c.students} học sinh · {c.assignments} bài đã giao</p></Link></li>)}
         </ul>
-      ) : <Empty title="Chưa có lớp nào"><span>Tạo lớp để nhận mã, học sinh nhập mã là vào lớp.</span><Button onClick={() => setAdd(true)}>Tạo lớp</Button></Empty>}</Load>
-      {add && <Modal title="Tạo lớp" onClose={() => setAdd(false)}><ClassForm onDone={(id) => nav(`/lop/${id}`)} /></Modal>}
+      ) : <Empty title="Chưa được phân lớp">Quản trị viên chọn giáo viên cho từng lớp ở trang Quản trị.</Empty>}</Load>
     </>
   )
 }
@@ -122,17 +109,13 @@ interface ClassInfo extends Omit<ClassRow, 'students' | 'assignments'> {
 }
 export function ClassPage() {
   const { id } = useParams()
-  const { toast, confirm } = useUi()
-  const [edit, setEdit] = useState(false)
+  const { confirm } = useUi()
   const q = useQuery({ queryKey: ['class', id], queryFn: () => api.get<ClassInfo>(`/classes/${id}`) })
   const kick = useAction((s: string) => api.del(`/classes/${id}/members/${s}`), { refresh: [['class', id], ['classes']], ok: 'Đã đưa ra khỏi lớp' })
   return (
     <Load q={q}>{(c) => (
       <>
-        <PageTitle title={`Lớp ${c.name}`} note={`${c.members.length} học sinh`}>
-          <Button look="marker" onClick={() => navigator.clipboard.writeText(c.join_code).then(() => toast('Đã chép mã lớp'), () => toast(`Mã lớp: ${c.join_code}`))}><Copy className="size-4" />Mã lớp <span className="tracking-widest">{c.join_code}</span></Button>
-          <Button look="outline" onClick={() => setEdit(true)}>Sửa lớp</Button>
-        </PageTitle>
+        <PageTitle title={`Lớp ${c.name}`} note={`${c.members.length} học sinh đã làm bài`} />
         <div className="grid gap-5 lg:grid-cols-2">
           <Section title="Bài đã giao">
             <ul className="divide-y divide-line">
@@ -148,14 +131,13 @@ export function ClassPage() {
                   <Avatar name={m.name} />
                   <Link to={`/hoc-sinh/${m.id}`} className="min-w-0 flex-1 hover:text-brand"><p className="truncate font-semibold">{m.name}</p><p className="truncate text-sm text-soft">{m.email}</p></Link>
                   <div className="text-right text-sm"><b className="text-base">{num(m.average)}</b><div className="text-soft">{m.done} bài</div></div>
-                  <Button look="ghost" onClick={async () => { if (await confirm({ title: `Đưa ${m.name} ra khỏi lớp?`, body: 'Bài đã nộp vẫn được giữ. Em có thể vào lại bằng mã lớp.', action: 'Đưa ra khỏi lớp', danger: true })) kick.mutate(m.id) }}>Xóa</Button>
+                  <Button look="ghost" onClick={async () => { if (await confirm({ title: `Đưa ${m.name} ra khỏi lớp?`, body: 'Bài đã nộp vẫn được giữ. Em sẽ có tên lại khi làm bài tiếp theo của lớp.', action: 'Đưa ra khỏi lớp', danger: true })) kick.mutate(m.id) }}>Xóa</Button>
                 </li>
               ))}
-              {!c.members.length && <li className="text-sm text-soft">Gửi mã <b>{c.join_code}</b> cho học sinh để các em vào lớp.</li>}
+              {!c.members.length && <li className="text-sm text-soft">Học sinh làm bài đầu tiên của lớp là có tên ở đây.</li>}
             </ul>
           </Section>
         </div>
-        {edit && <Modal title="Sửa lớp" onClose={() => setEdit(false)}><ClassForm c={c} onDone={() => setEdit(false)} /></Modal>}
       </>
     )}</Load>
   )

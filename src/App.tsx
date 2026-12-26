@@ -9,6 +9,7 @@ import { Welcome } from './pages/Welcome'
 const S = () => import('./pages/student')
 const T = () => import('./pages/teacher')
 const StudentHome = lazy(() => S().then((m) => ({ default: m.StudentHome })))
+const StudentClass = lazy(() => S().then((m) => ({ default: m.StudentClass })))
 const Practice = lazy(() => S().then((m) => ({ default: m.Practice })))
 const Mistakes = lazy(() => S().then((m) => ({ default: m.Mistakes })))
 const Progress = lazy(() => S().then((m) => ({ default: m.Progress })))
@@ -44,6 +45,7 @@ export function App() {
               {student ? (
                 <>
                   <Route index element={<StudentHome />} />
+                  <Route path="/lop/:id" element={<StudentClass />} />
                   <Route path="/luyen-tap" element={<Practice />} />
                   <Route path="/cau-sai" element={<Mistakes />} />
                   <Route path="/tien-bo" element={<Progress />} />

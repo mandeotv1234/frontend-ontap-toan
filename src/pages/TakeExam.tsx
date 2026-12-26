@@ -136,6 +136,7 @@ function Player({ a }: { a: Attempt & { loaded: number } }) {
           <span className={`flex items-center gap-1 text-xs font-semibold ${sync === 'offline' ? 'text-pen' : 'text-soft'}`} role="status">
             {sync === 'offline' ? <><CloudOff className="size-4" />Chưa lưu được</> : <><CloudCheck className="size-4" /><span className="max-sm:sr-only">{sync === 'saving' ? 'Đang lưu' : 'Đã lưu'}</span></>}
           </span>
+          {left === null && <span className="rounded-xl bg-good-wash px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-good">Không tính giờ</span>}
           {left !== null && <span role="timer" className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-bold tabular-nums ${left < 300 ? 'bg-pen-wash text-pen' : 'bg-brand-wash text-brand'}`}><Clock className="size-4" />{clock(left)}</span>}
           <Button busy={busy} onClick={finish} className="max-lg:hidden">Nộp bài</Button>
         </div>

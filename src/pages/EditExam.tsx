@@ -1,3 +1,4 @@
+import { useUser } from '../components/Layout'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Library, Plus, Printer, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
@@ -19,6 +20,7 @@ export function EditExam() {
   return <Load q={useExam(id)} shape="exam">{(e) => <Editor e={e} />}</Load>
 }
 function Editor({ e }: { e: Exam }) {
+  const u = useUser()
   const nav = useNavigate()
   const { confirm } = useUi()
   const [open, setOpen] = useState<Question | 'new' | 'info' | 'bank' | 'assign'>()
@@ -44,7 +46,7 @@ function Editor({ e }: { e: Exam }) {
   }
   return (
     <>
-      <PageTitle title={e.title} note={<><span className="mr-2">{e.status === 'published' ? <Badge tone="green">Đã duyệt</Badge> : <Badge>Bản nháp</Badge>}</span>Lớp {e.grade} · {e.questions.length} câu · {e.duration_min ? `${e.duration_min} phút` : 'không giới hạn giờ'} · tổng {num(total)} điểm{Math.abs(total - 10) > 0.001 && total > 0 && ' (quy về thang 10 khi chấm)'}</>}>
+      <PageTitle title={e.title} note={<><span className="mr-2">{e.status === 'published' ? <Badge tone="green">Đã duyệt</Badge> : <Badge>Bản nháp</Badge>}</span>Lớp {e.grade} · {e.questions.length} câu · {e.duration_min ? `${e.duration_min} phút` : 'chưa đặt thời gian'} · tổng {num(total)} điểm{Math.abs(total - 10) > 0.001 && total > 0 && ' (quy về thang 10 khi chấm)'}</>}>
         <Button look="outline" onClick={() => setOpen('info')}>Sửa thông tin</Button>
         <LinkButton look="outline" to={`/de/${e.id}/in`}><Printer className="size-4" />In đề</LinkButton>
         {e.status === 'draft' ? <Button busy={publish.isPending} disabled={!e.questions.length || flags > 0} onClick={() => publish.mutate(true)}>Duyệt và giao</Button> : <Button onClick={() => setOpen('assign')}>Giao cho lớp</Button>}
@@ -79,9 +81,9 @@ function Editor({ e }: { e: Exam }) {
 
       {open === 'info' && (
         <Modal title="Thông tin đề" onClose={close}>
-          <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); const f = new FormData(ev.currentTarget); info.mutate({ title: f.get('title'), description: f.get('description'), grade: Number(f.get('grade')), duration_min: Number(f.get('minutes')) || null }) }}>
+          <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); const f = new FormData(ev.currentTarget); info.mutate({ title: f.get('title'), description: f.get('description'), grade: u.grade ?? Number(f.get('grade')), duration_min: Number(f.get('minutes')) || null }) }}>
             <Field label="Tên đề"><input className="field" name="title" required maxLength={200} defaultValue={e.title} /></Field>
-            <div className="grid grid-cols-2 gap-3"><Field label="Khối"><select className="field" name="grade" defaultValue={e.grade}><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field><Field label="Số phút" hint="Để trống là không giới hạn"><input className="field" name="minutes" type="number" min={1} max={300} defaultValue={e.duration_min ?? ''} /></Field></div>
+            <div className={`grid gap-3 ${u.grade ? '' : 'grid-cols-2'}`}>{!u.grade && <Field label="Khối"><select className="field" name="grade" defaultValue={e.grade}><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field>}<Field label="Số phút" hint="Cần có để giao cho lớp thi tính giờ"><input className="field" name="minutes" type="number" min={1} max={300} defaultValue={e.duration_min ?? ''} /></Field></div>
             <Field label="Ghi chú riêng" hint="Học sinh không thấy"><textarea className="field" name="description" defaultValue={e.description} /></Field>
             <Button type="submit" busy={info.isPending} className="w-full">Lưu</Button>
           </form>

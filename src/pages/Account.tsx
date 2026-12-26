@@ -44,6 +44,21 @@ interface Overview { students: number; teachers: number; exams: number; attempts
 const ROLES: Record<Role, string> = { student: 'Học sinh', teacher: 'Giáo viên', admin: 'Quản trị viên' }
 const LIMITS = [['student_chat_daily', 'Lượt hỏi AI mỗi học sinh'], ['student_gen_daily', 'Đề AI mỗi học sinh'], ['teacher_gen_daily', 'Đề AI mỗi giáo viên']] as const
 
+interface Rooms { classes: { id: string; name: string; grade: number; teacher_id: string | null }[]; teachers: { id: string; name: string; email: string }[] }
+function ClassTeachers() {
+  const q = useQuery({ queryKey: ['admin', 'classes'], queryFn: () => api.get<Rooms>('/admin/classes') })
+  const save = useAction((v: { id: string; teacher_id: string | null }) => api.put(`/admin/classes/${v.id}`, { teacher_id: v.teacher_id }), { refresh: [['admin', 'classes'], ['me'], ['classes'], ['home']], ok: 'Đã đổi giáo viên của lớp' })
+  return (
+    <Section title="Lớp và giáo viên phụ trách" className="mt-5">
+      <Load q={q} shape="rows">{(r) => (
+        <div className="grid gap-4 md:grid-cols-3">
+          {r.classes.map((c) => <Field key={c.id} label={`Lớp ${c.name}`}><select className="field" disabled={save.isPending} value={c.teacher_id ?? ''} onChange={(e) => save.mutate({ id: c.id, teacher_id: e.target.value || null })}><option value="">Chưa có giáo viên</option>{r.teachers.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.email})</option>)}</select></Field>)}
+        </div>
+      )}</Load>
+      <p className="mt-3 text-xs text-soft">Mỗi giáo viên phụ trách một lớp và chỉ tạo được đề cho khối của lớp đó. Chọn người đang dạy lớp khác thì hai lớp đổi giáo viên cho nhau.</p>
+    </Section>
+  )
+}
 export function Admin() {
   const [text, setText] = useState('')
   const q = useDeferredValue(text)
@@ -74,6 +89,7 @@ export function Admin() {
           </div>
         </>
       )}</Load>
+      <ClassTeachers />
       <Section title="Tài khoản" className="mt-5">
         <input className="field mb-3" type="search" aria-label="Tìm tài khoản" placeholder="Tìm theo tên hoặc email" value={text} onChange={(e) => setText(e.target.value)} />
         <Load q={users} shape="rows">{(list) => (

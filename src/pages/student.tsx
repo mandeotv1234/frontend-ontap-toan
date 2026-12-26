@@ -1,85 +1,138 @@
 import { useQuery } from '@tanstack/react-query'
-import { FileCheck, Flame, Gauge, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Dumbbell, FileCheck, Flame, Gauge, RotateCcw, Sparkles, Timer, Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { AiProgress } from '../components/AiProgress'
 import { RateBars, ScoreLine } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
-import { Badge, Button, Empty, Field, Hero, LinkButton, Load, PageTitle, Section, Stat, useAction } from '../components/ui'
+import { Badge, Button, Empty, Field, Hero, LinkButton, Load, Modal, PageTitle, Section, Stat, useAction } from '../components/ui'
 import { api } from '../lib/api'
 import { duration, KINDS, LEVELS, num, when } from '../lib/format'
 import type { AiStatus, Kind, Level, Stats } from '../lib/types'
 import { useAiJob } from '../lib/useAiJob'
 
-interface Task { id: string; title: string; duration_min: number | null; class_name: string; teacher: string; opens_at: string; closes_at: string | null; max_attempts: number; questions: number; used: number; best: number | null; open_id: string | null; last_id: string | null }
+interface Task { id: string; title: string; duration_min: number | null; class_id: string; class_name: string; opens_at: string; closes_at: string | null; max_attempts: number; questions: number; used: number; best: number | null; open_id: string | null; last_id: string | null; practiced: number; practice_id: string | null }
+interface Room { id: string; name: string; grade: number; teacher: string | null; exams: number }
+const useTasks = () => useQuery({ queryKey: ['tasks'], queryFn: () => api.get<Task[]>('/student/assignments') })
+const useRooms = () => useQuery({ queryKey: ['rooms'], queryFn: () => api.get<Room[]>('/student/classes') })
 const useStats = () => useQuery({ queryKey: ['stats'], queryFn: () => api.get<Stats>('/student/stats') })
 const useStart = () => {
   const nav = useNavigate()
   return useAction((path: string) => api.post<{ id: string }>(path), { refresh: [['tasks']], done: (r) => nav(`/lam-bai/${r.id}`) })
 }
 
-function TaskCard({ t }: { t: Task }) {
+const isClosed = (t: Task) => !!t.closes_at && Date.parse(t.closes_at) <= Date.now()
+const isSoon = (t: Task) => Date.parse(t.opens_at) > Date.now()
+
+/** Hai cách làm một bài: luyện không giờ hoặc thi có giờ. */
+function ChooseMode({ t, onClose }: { t: Task; onClose: () => void }) {
   const start = useStart()
-  const now = Date.now()
-  const closed = !!t.closes_at && Date.parse(t.closes_at) <= now, soon = Date.parse(t.opens_at) > now, left = t.max_attempts - t.used
-  const canStart = !closed && !soon && left > 0
+  const left = t.max_attempts - t.used
+  const why = !t.duration_min ? 'Đề này chưa đặt thời gian' : isClosed(t) ? 'Bài thi đã đóng' : left <= 0 ? 'Bạn đã dùng hết lượt thi' : ''
+  const box = 'flex w-full items-start gap-4 rounded-2xl border-2 p-4 text-left transition'
+  const icon = 'grid size-12 shrink-0 place-items-center rounded-xl'
   return (
-    <li className="flex flex-col gap-4 rounded-xl border border-line p-4 transition hover:border-brand/40 sm:flex-row sm:items-center">
-      <div className="min-w-0 flex-1">
-        <div className="mb-1.5 flex flex-wrap gap-1.5">
-          {t.open_id ? <Badge tone="yellow">Đang làm dở</Badge> : closed ? <Badge>Đã đóng</Badge> : soon ? <Badge tone="yellow">Mở lúc {when(t.opens_at)}</Badge> : t.used ? <Badge tone="green">Đã nộp</Badge> : <Badge tone="blue">Chưa làm</Badge>}
-          {t.closes_at && !closed && <Badge>Hạn {when(t.closes_at)}</Badge>}
+    <Modal title={t.title} onClose={onClose}>
+      <p className="mb-4 text-sm text-soft">{t.questions} câu. Bạn muốn làm bài theo cách nào?</p>
+      <div className="grid gap-3">
+        <button type="button" disabled={start.isPending} onClick={() => start.mutate(`/student/assignments/${t.id}/practice`)} className={`${box} border-line hover:border-good hover:bg-good-wash disabled:opacity-60`}>
+          <span className={`${icon} bg-good-wash text-good`}><Dumbbell className="size-6" /></span>
+          <span><b className="text-lg">{t.practice_id ? 'Luyện thi tiếp' : 'Luyện thi'}</b><span className="mt-0.5 block text-sm text-soft">Không tính thời gian, làm bao nhiêu lần cũng được, không tính vào điểm lớp.</span></span>
+        </button>
+        <button type="button" disabled={!!why || start.isPending} onClick={() => start.mutate(`/student/assignments/${t.id}/start`)} className={`${box} ${why ? 'border-line bg-paper opacity-70' : 'border-brand/40 hover:border-brand hover:bg-brand-wash disabled:opacity-60'}`}>
+          <span className={`${icon} bg-brand-wash text-brand`}><Timer className="size-6" /></span>
+          <span><b className="text-lg">Thi có tính giờ{t.duration_min && `: ${t.duration_min} phút`}</b><span className="mt-0.5 block text-sm text-soft">{why || `Đồng hồ chạy ngay khi bấm và không dừng lại, hết giờ tự nộp bài. Còn ${left} lượt.`}</span></span>
+        </button>
+      </div>
+    </Modal>
+  )
+}
+function TaskCard({ t, showClass }: { t: Task; showClass?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const closed = isClosed(t), soon = isSoon(t)
+  return (
+    <li className="card flex flex-col gap-4 p-4 sm:p-5">
+      <div className="flex flex-1 items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1.5 flex flex-wrap gap-1.5">
+            {showClass && <Badge tone="blue">{t.class_name}</Badge>}
+            {t.open_id ? <Badge tone="red">Đang thi</Badge> : soon ? <Badge tone="yellow">Mở lúc {when(t.opens_at)}</Badge> : t.used ? <Badge tone="green">Đã thi</Badge> : closed ? <Badge>Đã đóng</Badge> : <Badge tone="blue">Chưa thi</Badge>}
+            {t.practice_id ? <Badge tone="yellow">Đang luyện dở</Badge> : t.practiced > 0 && <Badge>Đã luyện {t.practiced} lần</Badge>}
+            {t.closes_at && !closed && <Badge>Hạn {when(t.closes_at)}</Badge>}
+          </div>
+          <h3 className="font-bold">{t.title}</h3>
+          <p className="mt-0.5 text-sm text-soft">{t.questions} câu{t.duration_min ? ` · ${t.duration_min} phút` : ''}</p>
         </div>
-        <h3 className="font-bold">{t.title}</h3>
-        <p className="mt-0.5 text-sm text-soft">{t.class_name} · {t.teacher} · {t.questions} câu{t.duration_min ? ` · ${t.duration_min} phút` : ''}{t.max_attempts > 1 && left > 0 ? ` · còn ${Math.max(0, left)} lượt` : ''}</p>
+        {t.best !== null && <div className="text-center"><div className="text-2xl leading-none font-extrabold">{num(t.best)}</div><div className="text-xs text-soft">điểm thi</div></div>}
       </div>
-      <div className="flex items-center gap-3">
-        {t.best !== null && <div className="mr-1 text-center"><div className="text-2xl leading-none font-extrabold">{num(t.best)}</div><div className="text-xs text-soft">điểm</div></div>}
-        {t.last_id && <LinkButton to={`/bai-lam/${t.last_id}`} look="outline">Xem lại</LinkButton>}
-        {t.open_id ? <LinkButton to={`/lam-bai/${t.open_id}`} look="marker">Làm tiếp</LinkButton> : canStart && <Button look={t.used ? 'soft' : 'primary'} busy={start.isPending} onClick={() => start.mutate(`/student/assignments/${t.id}/start`)}>{t.used ? 'Làm lại' : 'Bắt đầu làm'}</Button>}
+      <div className="flex flex-wrap gap-2">
+        {t.open_id ? <LinkButton to={`/lam-bai/${t.open_id}`} look="marker" className="flex-1">Thi tiếp</LinkButton> : <Button className="flex-1" disabled={soon} onClick={() => setOpen(true)}>{soon ? 'Chưa mở' : 'Làm bài'}</Button>}
+        {t.last_id && <LinkButton to={`/bai-lam/${t.last_id}`} look="outline">Xem bài thi</LinkButton>}
       </div>
+      {open && <ChooseMode t={t} onClose={() => setOpen(false)} />}
     </li>
   )
 }
+const roomLook: Record<number, string> = { 10: 'bg-good-wash text-good', 11: 'bg-marker-wash text-[#7a5700]', 12: 'bg-brand-wash text-brand' }
 export function StudentHome() {
   const u = useUser()
-  const tasks = useQuery({ queryKey: ['tasks'], queryFn: () => api.get<Task[]>('/student/assignments') })
+  const tasks = useTasks()
+  const rooms = useRooms()
   const stats = useStats()
-  const [code, setCode] = useState('')
-  const join = useAction((c: string) => api.post<{ name: string }>('/student/classes', { code: c }), { refresh: [['tasks'], ['my-classes']], done: () => setCode(''), ok: 'Đã vào lớp' })
-  const classes = useQuery({ queryKey: ['my-classes'], queryFn: () => api.get<{ id: string; name: string; teacher: string }[]>('/student/classes') })
   const s = stats.data
+  const doing = tasks.data?.filter((t) => t.open_id || t.practice_id) ?? []
   return (
     <>
       <Hero title={`Chào ${u.name.split(' ').at(-1)}!`}>
-        <p className="mt-2 text-white/85 sm:text-lg">{s?.topics[0] && s.topics[0].rate < 0.7 ? <>Phần <b className="text-white">{s.topics[0].topic}</b> đang yếu nhất. Ôn lại một lượt nhé.</> : 'Làm vài câu hôm nay để giữ nhịp nhé.'}</p>
+        <p className="mt-2 text-white/85 sm:text-lg">{s?.topics[0] && s.topics[0].rate < 0.7 ? <>Phần <b className="text-white">{s.topics[0].topic}</b> đang yếu nhất. Ôn lại một lượt nhé.</> : 'Chọn lớp bên dưới để vào làm bài.'}</p>
         <div className="mt-5 flex flex-wrap items-center gap-2.5">
-          <LinkButton to="/luyen-tap" look="marker">Luyện tập ngay</LinkButton>
+          <LinkButton to="/luyen-tap" look="marker">Tự luyện theo chuyên đề</LinkButton>
           <Link to="/cau-sai" className="inline-flex min-h-10 items-center rounded-xl bg-white/15 px-4 text-sm font-semibold hover:bg-white/25">Ôn câu sai</Link>
           {!!s?.streak && <span className="flex items-center gap-1.5 px-1 text-sm font-semibold"><Flame className="size-5 fill-marker text-marker" />{s.streak} ngày liên tiếp</span>}
         </div>
       </Hero>
-      {s && s.attempts > 0 && <div className="mb-5"><StatRow s={s} /></div>}
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px] 2xl:grid-cols-[1fr_400px]">
-        <Section title="Bài được giao">
-          <Load q={tasks} shape="tasks">{(list) => {
-            const rank = (t: Task) => (t.open_id ? 0 : t.closes_at && Date.parse(t.closes_at) <= Date.now() ? 3 : t.used ? 2 : 1)
-            return list.length ? <ul className="grid gap-3">{list.toSorted((a, b) => rank(a) - rank(b)).map((t) => <TaskCard key={t.id} t={t} />)}</ul>
-              : <Empty title="Chưa có bài nào được giao"><span>Nhập mã lớp thầy cô gửi, hoặc tự luyện tập ngay.</span><LinkButton to="/luyen-tap">Luyện tập</LinkButton></Empty>
-          }}</Load>
-        </Section>
-        <div className="grid content-start gap-5">
-          <Section title="Vào lớp">
-            <form className="flex gap-2" onSubmit={(e) => (e.preventDefault(), join.mutate(code))}>
-              <input className="field uppercase" aria-label="Mã lớp" placeholder="Mã lớp" required maxLength={10} value={code} onChange={(e) => setCode(e.target.value)} />
-              <Button type="submit" busy={join.isPending}>Vào</Button>
-            </form>
-            {!!classes.data?.length && <ul className="mt-3 space-y-1 text-sm">{classes.data.map((c) => <li key={c.id}><b>{c.name}</b> <span className="text-soft">· {c.teacher}</span></li>)}</ul>}
-          </Section>
-          {!!s?.topics.length && <Section title="Nên ôn thêm"><RateBars items={s.topics.slice(0, 5).map((t) => ({ ...t, label: t.topic }))} /></Section>}
-        </div>
-      </div>
+      {doing.length > 0 && <section className="mb-6"><h2 className="mb-3 text-lg font-bold">Đang làm dở</h2><ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{doing.map((t) => <TaskCard key={t.id} t={t} showClass />)}</ul></section>}
+      <h2 className="mb-3 text-lg font-bold">Chọn lớp</h2>
+      <Load q={rooms} shape="cards">{(list) => (
+        <ul className="grid gap-4 md:grid-cols-3">
+          {list.map((c) => {
+            const todo = tasks.data?.filter((t) => t.class_id === c.id && !t.used && !isClosed(t) && !isSoon(t)).length
+            return (
+              <li key={c.id}><Link to={`/lop/${c.id}`} className="card-link flex h-full items-center gap-4 p-5">
+                <span className={`grid size-16 shrink-0 place-items-center rounded-2xl text-xl font-extrabold ${roomLook[c.grade]}`}>{c.name}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-1.5"><b className="text-lg">Lớp {c.name}</b>{c.grade === u.grade && <Badge tone="blue">Khối của bạn</Badge>}</span>
+                  <span className="block text-sm text-soft">{c.teacher ? `Thầy cô: ${c.teacher}` : 'Chưa có giáo viên'}</span>
+                  <span className="mt-1 block text-sm font-semibold">{c.exams ? `${c.exams} bài thi${todo ? ` · ${todo} bài chưa thi` : ''}` : 'Chưa có bài thi'}</span>
+                </span>
+                <ChevronRight className="size-5 shrink-0 text-soft" />
+              </Link></li>
+            )
+          })}
+        </ul>
+      )}</Load>
+      {s && s.attempts > 0 && <div className="mt-6"><StatRow s={s} /></div>}
+      {!!s?.topics.length && <Section title="Nên ôn thêm" className="mt-5"><RateBars items={s.topics.slice(0, 5).map((t) => ({ ...t, label: t.topic }))} /></Section>}
+    </>
+  )
+}
+export function StudentClass() {
+  const { id } = useParams()
+  const rooms = useRooms()
+  const tasks = useTasks()
+  const c = rooms.data?.find((x) => x.id === id)
+  if (rooms.data && !c) return <Empty title="Không có lớp này"><LinkButton to="/">Về trang chủ</LinkButton></Empty>
+  return (
+    <>
+      <Link to="/" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-soft hover:text-brand"><ArrowLeft className="size-4" />Các lớp</Link>
+      <PageTitle title={c ? `Lớp ${c.name}` : 'Lớp'} note={c?.teacher && `Thầy cô phụ trách: ${c.teacher}`} />
+      <Load q={tasks} shape="cards">{(all) => {
+        const rank = (t: Task) => (t.open_id ? 0 : isSoon(t) ? 2 : isClosed(t) ? 4 : t.used ? 3 : 1)
+        const list = all.filter((t) => t.class_id === id).toSorted((a, b) => rank(a) - rank(b))
+        return list.length ? <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{list.map((t) => <TaskCard key={t.id} t={t} />)}</ul>
+          : <Empty title="Lớp chưa có bài thi nào"><span>Thầy cô giao bài là thấy ngay ở đây. Trong lúc chờ, bạn tự luyện theo chuyên đề nhé.</span><LinkButton to="/luyen-tap">Luyện tập</LinkButton></Empty>
+      }}</Load>
     </>
   )
 }
@@ -160,7 +213,7 @@ export function Mistakes() {
   )
 }
 
-interface Past { id: string; exam_id: string; title: string; kind: string; started_at: string; submitted_at: string | null; score: number | null }
+interface Past { id: string; exam_id: string; title: string; kind: string; class_practice: boolean; started_at: string; submitted_at: string | null; score: number | null }
 export function Progress() {
   const stats = useStats()
   const past = useQuery({ queryKey: ['history'], queryFn: () => api.get<Past[]>('/student/history') })
@@ -174,7 +227,7 @@ export function Progress() {
           <ul className="divide-y divide-line">
             {list.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
-                <div className="min-w-0 flex-1 basis-48"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-soft">{a.kind === 'practice' ? 'Tự luyện' : 'Bài được giao'} · {when(a.submitted_at ?? a.started_at)}</p></div>
+                <div className="min-w-0 flex-1 basis-48"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-soft">{a.kind === 'practice' ? 'Tự luyện' : a.class_practice ? 'Luyện bài của lớp' : 'Thi có tính giờ'} · {when(a.submitted_at ?? a.started_at)}</p></div>
                 {a.submitted_at ? <><b className="text-lg tabular-nums">{num(a.score)}</b>{a.kind === 'practice' && <Button look="ghost" onClick={() => begin.mutate(`/student/practice/${a.exam_id}/start`)}>Làm lại</Button>}<LinkButton look="outline" to={`/bai-lam/${a.id}`}>Xem lại</LinkButton></> : <LinkButton look="marker" to={`/lam-bai/${a.id}`}>Làm tiếp</LinkButton>}
               </li>
             ))}

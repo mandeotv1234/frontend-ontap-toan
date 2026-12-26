@@ -10,7 +10,7 @@ export interface ExamRow { id: string; title: string; grade: number; duration_mi
 export type ShowAnswers = 'after_submit' | 'after_close' | 'never'
 export interface Assignment { id: string; class_id: string; class_name: string; opens_at: string; closes_at: string | null; max_attempts: number; shuffle: boolean; show_answers: ShowAnswers; submitted: number; students: number }
 export interface Exam { id: string; title: string; description: string; grade: number; duration_min: number | null; status: 'draft' | 'published'; attempts: number; questions: Question[]; assignments: Assignment[] }
-export interface ClassRow { id: string; name: string; grade: number; join_code: string; archived: boolean; students: number; assignments: number }
+export interface ClassRow { id: string; name: string; grade: number; students: number; assignments: number }
 export interface Rate { topic: string; total: number; rate: number }
 export interface LevelRate { level: Level; total: number; rate: number }
 export interface Stats {
@@ -23,7 +23,7 @@ export interface AttemptQuestion {
   topic?: string; level?: Level; answer?: Answer; solution?: string; earned?: number; correct?: boolean
 }
 export interface Attempt {
-  id: string; exam_id: string; assignment_id: string | null; title: string; kind: 'exam' | 'practice'; student: string
+  id: string; exam_id: string; assignment_id: string | null; practice_of: string | null; title: string; kind: 'exam' | 'practice'; student: string
   started_at: string; deadline_at: string | null; submitted_at: string | null; server_now: string; score: number | null; tab_leaves: number
   reviewable: boolean; show_answers: ShowAnswers | null; closes_at: string | null; questions?: AttemptQuestion[]
 }

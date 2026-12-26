@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { blank, QuestionEditor } from '../components/QuestionEditor'
+import { useUser } from '../components/Layout'
 import { QuestionPreview } from '../components/QuestionView'
 import { Badge, Button, Empty, Load, PageTitle, useAction, useUi } from '../components/ui'
 import { api } from '../lib/api'
@@ -52,13 +53,14 @@ export function BankList({ grade, picked, onPick, onEdit }: ListProps) {
   )
 }
 export function Bank() {
+  const mine = useUser().grade
   const [open, setOpen] = useState<BankQuestion | 'new'>()
-  const [grade, setGrade] = useState(12)
+  const [grade, setGrade] = useState(mine ?? 12)
   const save = useAction((d: Draft) => (open === 'new' ? api.post('/bank', { ...d, grade }) : api.put(`/bank/${(open as BankQuestion).id}`, { ...d, grade: (open as BankQuestion).grade, is_public: (open as BankQuestion).is_public })), { refresh: [['bank']], ok: 'Đã lưu câu hỏi', done: () => setOpen(undefined) })
   return (
     <>
-      <PageTitle title="Ngân hàng câu hỏi" note="Câu mở cho học sinh luyện sẽ hiện cả đáp án sau khi các em nộp bài."><select className="field w-28" aria-label="Khối của câu mới" value={grade} onChange={(e) => setGrade(+e.target.value)}>{[10, 11, 12].map((g) => <option key={g} value={g}>Lớp {g}</option>)}</select><Button onClick={() => setOpen('new')}><Plus className="size-4" />Thêm câu</Button></PageTitle>
-      <BankList onEdit={setOpen} />
+      <PageTitle title="Ngân hàng câu hỏi" note="Câu mở cho học sinh luyện sẽ hiện cả đáp án sau khi các em nộp bài.">{!mine && <select className="field w-28" aria-label="Khối của câu mới" value={grade} onChange={(e) => setGrade(+e.target.value)}>{[10, 11, 12].map((g) => <option key={g} value={g}>Lớp {g}</option>)}</select>}<Button onClick={() => setOpen('new')}><Plus className="size-4" />Thêm câu</Button></PageTitle>
+      <BankList grade={mine ?? undefined} onEdit={setOpen} />
       {open && <QuestionEditor title={open === 'new' ? `Thêm câu lớp ${grade}` : 'Sửa câu hỏi'} grade={open === 'new' ? grade : open.grade} initial={open === 'new' ? blank() : open} busy={save.isPending} onSave={(d) => save.mutate(d)} onClose={() => setOpen(undefined)} />}
     </>
   )
