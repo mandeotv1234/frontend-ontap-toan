@@ -12,14 +12,15 @@ const looks = {
   danger: 'bg-pen-wash text-pen hover:bg-pen/15',
   marker: 'bg-marker text-ink hover:brightness-95',
 }
-const base = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold whitespace-nowrap transition active:scale-[.98] disabled:pointer-events-none disabled:opacity-50'
+const base = 'relative inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold whitespace-nowrap transition active:scale-[.98] disabled:pointer-events-none disabled:opacity-50'
 type Look = keyof typeof looks
 
 export function Button({ look = 'primary', busy, children, className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: Look; busy?: boolean }) {
   return (
-    <button type="button" {...p} disabled={p.disabled || busy} className={`${base} ${looks[look]} ${className}`}>
-      {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-      {children}
+    <button type="button" {...p} disabled={p.disabled || busy} aria-busy={busy || undefined} className={`${base} ${looks[look]} ${className}`}>
+      {/* Vòng chờ nằm đè lên chữ để nút giữ nguyên bề rộng: nút xê dịch thì Safari trên iPhone để lại vệt hình cũ. */}
+      {busy && <span className="absolute inset-0 grid place-items-center" aria-hidden><LoaderCircle className="size-5 animate-spin" /></span>}
+      <span className={busy ? 'contents text-transparent' : 'contents'}>{children}</span>
     </button>
   )
 }
