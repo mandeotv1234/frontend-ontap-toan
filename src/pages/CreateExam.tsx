@@ -33,12 +33,13 @@ export function CreateExam() {
   return (
     <>
       <PageTitle title="Tạo đề mới" />
+      <div className="grid items-start gap-5 xl:grid-cols-[1fr_360px]">
       {job.running ? <AiProgress step={job.step} seconds={job.seconds} /> : (
         <section className="grid-paper rounded-2xl border border-line p-3 sm:p-5">
           <div className="rounded-xl bg-white p-4 sm:p-6">
             <label htmlFor="prompt" className="text-xl font-extrabold">Thầy cô cần đề như thế nào?</label>
             <p className="mt-1 text-sm text-soft">Nêu lớp, chuyên đề, số câu, mức độ, thời gian. Điều gì không nêu thì AI tự chọn.</p>
-            <textarea id="prompt" className="field mt-4 min-h-36 sm:text-base" maxLength={4000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Đề ôn tập 45 phút lớp 12 về nguyên hàm, tích phân: 10 câu trắc nghiệm, 2 câu đúng sai, 3 câu trả lời ngắn, có một bài toán thực tế" />
+            <textarea id="prompt" className="field mt-4 min-h-36 sm:text-base xl:min-h-48" maxLength={4000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Đề ôn tập 45 phút lớp 12 về nguyên hàm, tích phân: 10 câu trắc nghiệm, 2 câu đúng sai, 3 câu trả lời ngắn, có một bài toán thực tế" />
             <div className="mt-3 flex flex-wrap gap-2">{SAMPLES.map(([n, p]) => <button key={n} type="button" onClick={() => setPrompt(p)} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:border-brand hover:text-brand">{n}</button>)}</div>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <select className="field w-40" aria-label="Khối lớp" value={grade} onChange={(e) => setGrade(e.target.value)}><option value="">Theo mô tả</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>
@@ -59,14 +60,15 @@ export function CreateExam() {
           </div>
         </section>
       )}
-      <Section title="Hoặc tự soạn" className="mt-5">
-        <form className="grid items-end gap-3 sm:grid-cols-[1fr_130px_130px_auto]" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); create.mutate({ title: f.get('title'), grade: Number(f.get('grade')), duration_min: Number(f.get('minutes')) || null }) }}>
-          <Field label="Tên đề"><input className="field" name="title" required maxLength={200} placeholder="Ôn tập chương 1" /></Field>
+      <Section title="Hoặc tự soạn">
+        <form className="grid items-end gap-3 sm:max-xl:grid-cols-[1fr_130px_130px_auto] xl:grid-cols-2 xl:gap-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); create.mutate({ title: f.get('title'), grade: Number(f.get('grade')), duration_min: Number(f.get('minutes')) || null }) }}>
+          <Field label="Tên đề" className="xl:col-span-2"><input className="field" name="title" required maxLength={200} placeholder="Ôn tập chương 1" /></Field>
           <Field label="Khối"><select className="field" name="grade" defaultValue="12"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field>
           <Field label="Số phút"><input className="field" name="minutes" type="number" min={1} max={300} placeholder="Tự do" /></Field>
-          <Button look="outline" type="submit" busy={create.isPending}><PencilLine className="size-4" />Soạn tay</Button>
+          <Button look="outline" type="submit" busy={create.isPending} className="xl:col-span-2"><PencilLine className="size-4" />Soạn tay</Button>
         </form>
       </Section>
+      </div>
     </>
   )
 }

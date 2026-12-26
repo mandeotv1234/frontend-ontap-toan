@@ -19,7 +19,7 @@ export function Welcome() {
   }
   return (
     <div className="grid-paper min-h-dvh">
-      <div className="mx-auto grid min-h-dvh max-w-6xl items-center gap-10 px-4 py-8 sm:px-6 lg:grid-cols-[1.15fr_1fr]">
+      <div className="mx-auto grid min-h-dvh max-w-6xl items-center gap-10 px-4 py-8 sm:px-6 lg:grid-cols-[1.15fr_1fr] 2xl:max-w-[1440px]">
         <div>
           <Logo />
           <h1 className="mt-8 text-4xl leading-tight font-extrabold tracking-tight text-balance sm:text-5xl sm:leading-tight">

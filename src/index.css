@@ -47,8 +47,58 @@
 @utility field {
   @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base outline-none transition placeholder:text-soft/70 focus:border-brand focus:ring-4 focus:ring-brand/10 disabled:bg-paper sm:text-sm;
 }
+/* Bề ngang chung của mọi trang, chỉ chặn trên màn hình rất rộng */
+@utility page {
+  @apply mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8;
+}
 @utility card {
   @apply min-w-0 rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgb(20_33_61/.04),0_8px_24px_-16px_rgb(20_33_61/.18)];
+}
+
+/* Khung chờ. Vệt sáng gắn theo màn hình nên mọi khối lướt cùng một nhịp. */
+@utility bone {
+  border-radius: 0.5rem;
+  background: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.75) 50%, transparent 65%) fixed, #d9e3f5;
+  background-size: 200vw 100%, auto;
+  animation: shimmer 1.6s linear infinite;
+}
+/* Mạng nhanh thì dữ liệu về trước khi khung kịp hiện, tránh nháy màn hình. */
+@utility waiting {
+  animation: appear 0.25s ease-out 0.12s both;
+}
+@utility appear {
+  animation: appear 0.3s ease-out;
+}
+@utility grow {
+  transform-origin: left;
+  animation: grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@utility rise {
+  transform-origin: bottom;
+  animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@utility card-link {
+  @apply card block transition duration-200 hover:-translate-y-0.5 hover:border-brand hover:shadow-[0_14px_30px_-16px_rgb(29_86_214/.45)];
+}
+@keyframes shimmer {
+  from { background-position: 150vw 0, 0 0; }
+  to { background-position: -150vw 0, 0 0; }
+}
+@keyframes appear {
+  from { opacity: 0; }
+}
+@keyframes grow {
+  from { transform: scaleX(0); }
+}
+@keyframes rise {
+  from { transform: scaleY(0); }
+}
+dialog[open] {
+  transition: opacity 0.2s, translate 0.2s;
+  @starting-style {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }
 
 .math {

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-quer
 import { LoaderCircle, X, type LucideIcon } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { Skeleton, type Shape } from './Skeleton'
 
 const looks = {
   primary: 'bg-brand text-white shadow-[0_6px_16px_-8px_rgb(29_86_214/.9)] hover:bg-brand-dark',
@@ -90,14 +91,12 @@ export const Empty = ({ title, children }: { title: string; children?: ReactNode
     </div>
   </div>
 )
-export const Loading = () => (
-  <div className="grid place-items-center py-20 text-brand" role="status" aria-label="Đang tải"><LoaderCircle className="size-7 animate-spin" /></div>
-)
-/** Gom ba trạng thái tải, lỗi, có dữ liệu của một truy vấn. */
-export function Load<T>({ q, children }: { q: { data?: T; error: Error | null; refetch: () => unknown }; children: (d: T) => ReactNode }) {
-  if (q.data !== undefined) return <>{children(q.data)}</>
+/** Gom ba trạng thái tải, lỗi, có dữ liệu của một truy vấn. Dữ liệu cũ đang chờ thay (đổi bộ lọc, sang trang) thì làm mờ. */
+export function Load<T>({ q, shape, children }: { q: { data?: T; error: Error | null; refetch: () => unknown; isPlaceholderData?: boolean }; shape?: Shape; children: (d: T) => ReactNode }) {
+  const [waited] = useState(q.data === undefined)
+  if (q.data !== undefined) return <div aria-busy={q.isPlaceholderData} className={`transition-opacity ${waited ? 'appear' : ''} ${q.isPlaceholderData ? 'opacity-50' : ''}`}>{children(q.data)}</div>
   if (q.error) return <Empty title={q.error.message}><Button look="soft" onClick={() => q.refetch()}>Thử lại</Button></Empty>
-  return <Loading />
+  return <Skeleton shape={shape} />
 }
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {

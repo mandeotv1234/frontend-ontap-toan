@@ -19,7 +19,7 @@ export function Account() {
   return (
     <>
       <PageTitle title="Tài khoản" note={u.email} />
-      <div className="grid items-start gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2">
         <Section title="Hồ sơ">
           <form className="space-y-4" onSubmit={(e) => { const f = data(e); profile.mutate({ name: f.name, grade: f.grade ? Number(f.grade) : null }, { onSuccess: () => void qc.invalidateQueries({ queryKey: ['me'] }) }) }}>
             <CheckedField label="Họ và tên" name="name" initial={u.name} check={checkName} />
@@ -55,10 +55,10 @@ export function Admin() {
   return (
     <>
       <PageTitle title="Quản trị"><Button onClick={() => setEdit('new')}><UserPlus className="size-4" />Thêm tài khoản</Button></PageTitle>
-      <Load q={over}>{(o) => (
+      <Load q={over} shape="stats">{(o) => (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="Học sinh" value={o.students} /><Stat label="Giáo viên" value={o.teachers} /><Stat label="Đề thi" value={o.exams} /><Stat label="Bài đã nộp" value={o.attempts} /></div>
-          <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
+          <div className="mt-5 grid gap-5 md:grid-cols-2">
             <Section title="Hạn mức AI mỗi ngày">
               <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); limits.mutate(Object.fromEntries(LIMITS.map(([k]) => [k, Number(f.get(k))]))) }}>
                 {LIMITS.map(([k, label]) => <label key={k} className="flex items-center justify-between gap-3 text-sm">{label}<input className="field max-w-24 text-right" type="number" name={k} min={0} max={1000} required defaultValue={o.settings[k]} /></label>)}
@@ -76,7 +76,7 @@ export function Admin() {
       )}</Load>
       <Section title="Tài khoản" className="mt-5">
         <input className="field mb-3" type="search" aria-label="Tìm tài khoản" placeholder="Tìm theo tên hoặc email" value={text} onChange={(e) => setText(e.target.value)} />
-        <Load q={users}>{(list) => (
+        <Load q={users} shape="rows">{(list) => (
           <ul className="divide-y divide-line">
             {list.map((r) => (
               <li key={r.id} className="flex items-center gap-3 py-3">

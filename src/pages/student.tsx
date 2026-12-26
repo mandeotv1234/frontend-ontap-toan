@@ -25,7 +25,7 @@ function TaskCard({ t }: { t: Task }) {
   const closed = !!t.closes_at && Date.parse(t.closes_at) <= now, soon = Date.parse(t.opens_at) > now, left = t.max_attempts - t.used
   const canStart = !closed && !soon && left > 0
   return (
-    <li className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+    <li className="flex flex-col gap-4 rounded-xl border border-line p-4 transition hover:border-brand/40 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex flex-wrap gap-1.5">
           {t.open_id ? <Badge tone="yellow">Đang làm dở</Badge> : closed ? <Badge>Đã đóng</Badge> : soon ? <Badge tone="yellow">Mở lúc {when(t.opens_at)}</Badge> : t.used ? <Badge tone="green">Đã nộp</Badge> : <Badge tone="blue">Chưa làm</Badge>}
@@ -60,16 +60,16 @@ export function StudentHome() {
           {!!s?.streak && <span className="flex items-center gap-1.5 px-1 text-sm font-semibold"><Flame className="size-5 fill-marker text-marker" />{s.streak} ngày liên tiếp</span>}
         </div>
       </Hero>
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_300px]">
-        <div>
-          <h2 className="mb-3 font-bold">Bài được giao</h2>
-          <Load q={tasks}>{(list) => {
+      {s && s.attempts > 0 && <div className="mb-5"><StatRow s={s} /></div>}
+      <div className="grid gap-5 lg:grid-cols-[1fr_320px] 2xl:grid-cols-[1fr_400px]">
+        <Section title="Bài được giao">
+          <Load q={tasks} shape="tasks">{(list) => {
             const rank = (t: Task) => (t.open_id ? 0 : t.closes_at && Date.parse(t.closes_at) <= Date.now() ? 3 : t.used ? 2 : 1)
             return list.length ? <ul className="grid gap-3">{list.toSorted((a, b) => rank(a) - rank(b)).map((t) => <TaskCard key={t.id} t={t} />)}</ul>
               : <Empty title="Chưa có bài nào được giao"><span>Nhập mã lớp thầy cô gửi, hoặc tự luyện tập ngay.</span><LinkButton to="/luyen-tap">Luyện tập</LinkButton></Empty>
           }}</Load>
-        </div>
-        <div className="grid gap-4">
+        </Section>
+        <div className="grid content-start gap-5">
           <Section title="Vào lớp">
             <form className="flex gap-2" onSubmit={(e) => (e.preventDefault(), join.mutate(code))}>
               <input className="field uppercase" aria-label="Mã lớp" placeholder="Mã lớp" required maxLength={10} value={code} onChange={(e) => setCode(e.target.value)} />
@@ -77,8 +77,7 @@ export function StudentHome() {
             </form>
             {!!classes.data?.length && <ul className="mt-3 space-y-1 text-sm">{classes.data.map((c) => <li key={c.id}><b>{c.name}</b> <span className="text-soft">· {c.teacher}</span></li>)}</ul>}
           </Section>
-          {s && s.attempts > 0 && <div className="grid grid-cols-2 gap-3"><Stat label="Điểm trung bình" value={num(s.average)} /><Stat label="Bài đã làm" value={s.attempts} /></div>}
-          {!!s?.topics.length && <Section title="Nên ôn thêm"><RateBars items={s.topics.slice(0, 3).map((t) => ({ ...t, label: t.topic }))} /></Section>}
+          {!!s?.topics.length && <Section title="Nên ôn thêm"><RateBars items={s.topics.slice(0, 5).map((t) => ({ ...t, label: t.topic }))} /></Section>}
         </div>
       </div>
     </>
@@ -95,11 +94,12 @@ export function Practice() {
   const start = useAction((b: object) => api.post<{ id: string }>('/student/practice', b), { done: (r) => nav(`/lam-bai/${r.id}`) })
   const begin = useStart()
   const job = useAiJob((exam) => begin.mutate(`/student/practice/${exam}/start`))
+  const stats = useStats()
   const left = ai.data ? Math.max(0, ai.data.generate.limit - ai.data.generate.used) : 0
   return (
     <>
       <PageTitle title="Luyện tập" note="Nộp xong là xem được lời giải và hỏi AI từng câu." />
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <Section title="Chọn từ kho câu hỏi">
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); start.mutate({ grade, topic: f.get('topic'), level: f.get('level'), count: Number(f.get('count')), duration_min: Number(f.get('minutes')) || null }) }}>
             <Field label="Khối lớp"><div className="grid grid-cols-3 gap-2">{[10, 11, 12].map((g) => <button key={g} type="button" aria-pressed={g === grade} onClick={() => setGrade(g)} className={`min-h-11 rounded-xl text-sm font-bold ${g === grade ? 'bg-brand text-white' : 'border border-line text-soft'}`}>Lớp {g}</button>)}</div></Field>
@@ -112,7 +112,7 @@ export function Practice() {
             <Button type="submit" busy={start.isPending} className="w-full">Bắt đầu luyện</Button>
           </form>
         </Section>
-        {ai.data?.enabled && (
+        {!ai.data?.enabled ? <Section title="Nên ôn thêm"><RateBars items={(stats.data?.topics ?? []).slice(0, 6).map((t) => ({ ...t, label: t.topic }))} none="Làm vài đề để biết chuyên đề nào cần ôn" /></Section> : (
           <Section title="Nhờ AI ra đề riêng cho bạn" action={<Badge tone="blue">Còn {left} đề hôm nay</Badge>}>
             {job.running || begin.isPending ? <AiProgress step={job.step} seconds={job.seconds} /> : (
               <form className="space-y-3" onSubmit={(e) => (e.preventDefault(), void job.start(prompt, grade))}>
@@ -135,7 +135,7 @@ export function Mistakes() {
   const retry = useAction((ids: string[]) => api.post<{ id: string }>('/student/mistakes', { question_ids: ids }), { done: (r) => nav(`/lam-bai/${r.id}`) })
   const topics = useMemo(() => [...new Set(q.data?.map((w) => w.topic))], [q.data])
   return (
-    <Load q={q}>{(all) => {
+    <Load q={q} shape="exam">{(all) => {
       const list = all.filter((w) => !topic || w.topic === topic)
       return (
         <>
@@ -143,12 +143,12 @@ export function Mistakes() {
           {all.length ? (
             <>
               <select className="field mb-4 max-w-sm" aria-label="Lọc theo chuyên đề" value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">Tất cả chuyên đề ({all.length})</option>{topics.map((t) => <option key={t}>{t}</option>)}</select>
-              <ul className="grid gap-3">
+              <ul className="grid gap-3 xl:grid-cols-2">
                 {list.map((w) => (
-                  <li key={w.question_id} className="card p-4">
+                  <li key={w.question_id} className="card flex flex-col p-4 sm:p-5">
                     <div className="mb-2 flex flex-wrap gap-1.5"><Badge tone="blue">{w.topic}</Badge><Badge>{LEVELS[w.level]}</Badge><Badge>{KINDS[w.kind]}</Badge></div>
                     <MathText>{w.stem}</MathText>
-                    <div className="mt-3 flex gap-2"><LinkButton look="soft" to={`/bai-lam/${w.attempt_id}?cau=${w.question_id}`}>Xem lời giải</LinkButton><Button look="ghost" onClick={() => retry.mutate([w.question_id])}>Làm lại câu này</Button></div>
+                    <div className="mt-auto flex gap-2 pt-4"><LinkButton look="soft" to={`/bai-lam/${w.attempt_id}?cau=${w.question_id}`}>Xem lời giải</LinkButton><Button look="ghost" onClick={() => retry.mutate([w.question_id])}>Làm lại câu này</Button></div>
                   </li>
                 ))}
               </ul>
@@ -168,9 +168,9 @@ export function Progress() {
   return (
     <>
       <PageTitle title="Tiến bộ" />
-      <Load q={stats}>{(s) => <StatsPanel s={s} />}</Load>
+      <Load q={stats} shape="stats">{(s) => <StatsPanel s={s} />}</Load>
       <Section title="Lịch sử làm bài" className="mt-5">
-        <Load q={past}>{(list) => (
+        <Load q={past} shape="rows">{(list) => (
           <ul className="divide-y divide-line">
             {list.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-3 py-3">
@@ -185,11 +185,14 @@ export function Progress() {
     </>
   )
 }
+const StatRow = ({ s }: { s: Stats }) => (
+  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5"><Stat icon={FileCheck} label="Bài đã nộp" value={s.attempts} /><Stat icon={Gauge} label="Điểm trung bình" value={num(s.average)} /><Stat icon={Trophy} label="Điểm cao nhất" value={num(s.best)} /><Stat icon={Timer} label="Thời gian làm bài" value={<span className="text-xl sm:text-2xl">{duration(s.seconds)}</span>} /></div>
+)
 export function StatsPanel({ s }: { s: Stats }) {
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat icon={FileCheck} label="Bài đã nộp" value={s.attempts} /><Stat icon={Gauge} label="Điểm trung bình" value={num(s.average)} /><Stat icon={Trophy} label="Điểm cao nhất" value={num(s.best)} /><Stat icon={Timer} label="Thời gian làm bài" value={<span className="text-xl sm:text-2xl">{duration(s.seconds)}</span>} /></div>
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
+      <StatRow s={s} />
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Section title="Điểm các bài gần đây"><ScoreLine points={s.series} link={(id) => `/bai-lam/${id}`} /></Section>
         <Section title="Tỉ lệ đúng theo mức độ"><RateBars items={s.levels.map((l) => ({ ...l, label: LEVELS[l.level] }))} /></Section>
         <Section title="Tỉ lệ đúng theo chuyên đề, yếu nhất trước" className="lg:col-span-2"><RateBars items={s.topics.map((t) => ({ ...t, label: t.topic }))} /></Section>

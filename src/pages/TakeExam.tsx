@@ -12,7 +12,7 @@ export function TakeExam() {
   const { id } = useParams()
   // Chỉ tải một lần: từ đó câu trả lời trên màn hình là bản mới nhất.
   const q = useQuery({ queryKey: ['take', id], queryFn: async () => ({ ...(await api.get<Attempt>(`/attempts/${id}`)), loaded: Date.now() }), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false })
-  return <div className="min-h-dvh"><Load q={q}>{(a) => (a.submitted_at ? <Navigate to={`/bai-lam/${id}`} replace /> : <Player key={a.id} a={a} />)}</Load></div>
+  return <div className="min-h-dvh"><Load q={q} shape="take">{(a) => (a.submitted_at ? <Navigate to={`/bai-lam/${id}`} replace /> : <Player key={a.id} a={a} />)}</Load></div>
 }
 
 type State = Record<string, { response: Answer; flagged: boolean }>
@@ -131,7 +131,7 @@ function Player({ a }: { a: Attempt & { loaded: number } }) {
   return (
     <>
       <header className="sticky top-0 z-10 border-b border-line bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:px-6">
+        <div className="page flex items-center gap-3 py-2.5">
           <h1 className="min-w-0 flex-1 truncate font-bold">{a.title}</h1>
           <span className={`flex items-center gap-1 text-xs font-semibold ${sync === 'offline' ? 'text-pen' : 'text-soft'}`} role="status">
             {sync === 'offline' ? <><CloudOff className="size-4" />Chưa lưu được</> : <><CloudCheck className="size-4" /><span className="max-sm:sr-only">{sync === 'saving' ? 'Đang lưu' : 'Đã lưu'}</span></>}
@@ -141,7 +141,7 @@ function Player({ a }: { a: Attempt & { loaded: number } }) {
         </div>
         <div className="h-1 bg-brand-wash"><div className="h-full bg-brand transition-[width]" style={{ width: `${(done / qs.length) * 100}%` }} /></div>
       </header>
-      <div className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-5 pb-28 sm:px-6 lg:grid-cols-[1fr_290px]">
+      <div className="page grid items-start gap-5 py-5 pb-28 lg:grid-cols-[1fr_290px] 2xl:grid-cols-[1fr_340px]">
         <main className="card p-4 sm:p-7">
           <div className="mb-4 flex items-center justify-between gap-3">
             <p><b className="text-lg">Câu {at + 1}</b> <span className="text-sm text-soft">/ {qs.length} · {KINDS[q.kind]} · {num(q.points)} điểm</span></p>

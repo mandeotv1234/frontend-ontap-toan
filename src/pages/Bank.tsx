@@ -31,11 +31,11 @@ export function BankList({ grade, picked, onPick, onEdit }: ListProps) {
         {pick('Loại câu', f.kind, (v) => set({ kind: v }), 'Mọi loại', Object.entries(KINDS))}
         {pick('Mức độ', f.level, (v) => set({ level: v }), 'Mọi mức độ', Object.entries(LEVELS))}
       </div>
-      <Load q={q}>{(list) => {
+      <Load q={q} shape="questions">{(list) => {
         const total = list[0]?.total ?? 0
         return list.length ? (
           <>
-            <ul className="grid gap-3">
+            <div className="@container"><ul className="grid gap-3 @5xl:grid-cols-2">
               {list.map((x) => (
                 <li key={x.id} className={`card p-4 ${picked?.includes(x.id) ? 'border-brand! ring-3 ring-brand/15' : ''}`}>
                   <div className="mb-3 flex flex-wrap items-center gap-1.5"><Badge tone="blue">Lớp {x.grade}</Badge><Badge>{x.topic}</Badge><Badge>{LEVELS[x.level]}</Badge><Badge>{KINDS[x.kind]}</Badge>{x.is_public && <Badge tone="green">Học sinh được luyện</Badge>}{onPick && <Button look={picked?.includes(x.id) ? 'primary' : 'soft'} className="ml-auto" onClick={() => onPick(x.id)}>{picked?.includes(x.id) ? 'Đã chọn' : 'Chọn'}</Button>}</div>
@@ -43,7 +43,7 @@ export function BankList({ grade, picked, onPick, onEdit }: ListProps) {
                   {onEdit && x.mine && <div className="mt-3 flex flex-wrap gap-2"><Button look="outline" onClick={() => onEdit(x)}>Sửa</Button><Button look="ghost" onClick={() => share.mutate(x)}>{x.is_public ? 'Chỉ mình tôi dùng' : 'Cho học sinh luyện'}</Button><Button look="ghost" onClick={async () => { if (await confirm({ title: 'Xóa câu khỏi ngân hàng?', body: 'Các đề đã dùng câu này không bị ảnh hưởng.', action: 'Xóa câu', danger: true })) remove.mutate(x.id) }}>Xóa</Button></div>}
                 </li>
               ))}
-            </ul>
+            </ul></div>
             {total > 20 && <div className="mt-4 flex items-center justify-center gap-3 text-sm"><Button look="outline" disabled={!page} onClick={() => setPage(page - 1)}>Trang trước</Button>{page + 1}/{Math.ceil(total / 20)}<Button look="outline" disabled={(page + 1) * 20 >= total} onClick={() => setPage(page + 1)}>Trang sau</Button></div>}
           </>
         ) : <Empty title="Không có câu nào khớp">Thử bỏ bớt bộ lọc.</Empty>

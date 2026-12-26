@@ -6,17 +6,17 @@ import { day, num, pct } from '../lib/format'
 export function RateBars({ items, none = 'Chưa có dữ liệu' }: { items: { label: string; rate: number; total: number }[]; none?: string }) {
   if (!items.length) return <p className="py-6 text-center text-sm text-soft">{none}</p>
   return (
-    <ul className="space-y-3">
+    <div className="@container"><ul className="grid grid-cols-1 gap-x-10 gap-y-3.5 @3xl:grid-cols-2">
       {items.map((i) => (
         <li key={i.label} title={`${i.label}: ${pct(i.rate)} trên ${i.total} lượt trả lời`}>
-          <div className="mb-1 flex justify-between gap-3 text-sm">
+          <div className="mb-1 flex items-end justify-between gap-3 text-sm">
             <span>{i.label}</span>
             <span className="shrink-0 font-semibold tabular-nums">{pct(i.rate)} <span className="font-normal text-soft">/ {i.total} lượt</span></span>
           </div>
-          <div className="h-2.5 overflow-hidden rounded bg-brand-wash"><div className="h-full rounded-r bg-chart" style={{ width: pct(i.rate) }} /></div>
+          <div className="h-2.5 overflow-hidden rounded bg-brand-wash"><div className="grow h-full rounded-r bg-chart" style={{ width: pct(i.rate) }} /></div>
         </li>
       ))}
-    </ul>
+    </ul></div>
   )
 }
 
@@ -26,11 +26,11 @@ export function Histogram({ scores }: { scores: number[] }) {
   if (!scores.length) return <p className="py-6 text-center text-sm text-soft">Chưa có bài nộp</p>
   return (
     <div role="img" aria-label={`Phổ điểm: ${bins.map((n, i) => `${i} đến ${i + 1} điểm có ${n} học sinh`).join(', ')}`}>
-      <div className="flex h-44 items-end gap-0.5 border-b border-line">
+      <div className="flex h-52 items-end gap-0.5 border-b border-line">
         {bins.map((n, i) => (
           <div key={i} className="group flex h-full flex-1 flex-col justify-end" title={`Từ ${i} đến ${i === 9 ? '10' : `dưới ${i + 1}`} điểm: ${n} học sinh`}>
             {n > 0 && <span className="mb-1 text-center text-xs font-semibold tabular-nums">{n}</span>}
-            <div className="mx-auto w-full max-w-10 rounded-t bg-chart group-hover:bg-brand" style={{ height: `${(n / max) * 82}%` }} />
+            <div className="rise mx-auto w-full max-w-10 rounded-t bg-chart group-hover:bg-brand" style={{ height: `${(n / max) * 82}%` }} />
           </div>
         ))}
       </div>

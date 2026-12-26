@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { Layout, useMe, UserCtx, WakeNotice } from './components/Layout'
-import { Button, Empty, LinkButton, Loading } from './components/ui'
+import { AppSkeleton } from './components/Skeleton'
+import { Button, Empty, LinkButton } from './components/ui'
 import { ApiError } from './lib/api'
 import { Welcome } from './pages/Welcome'
 
@@ -35,7 +36,7 @@ export function App() {
     const student = me.data.role === 'student'
     page = (
       <UserCtx value={me.data}>
-        <Suspense fallback={<Loading />}>
+        <Suspense fallback={<AppSkeleton />}>
           <Routes>
             {student && <Route path="/lam-bai/:id" element={<TakeExam />} />}
             {!student && <Route path="/de/:id/in" element={<PrintExam />} />}
@@ -71,6 +72,6 @@ export function App() {
       </UserCtx>
     )
   } else if (me.error) page = <div className="mx-auto max-w-md px-4 py-20"><Empty title={me.error.message}><Button onClick={() => me.refetch()} busy={me.isFetching}>Thử lại</Button></Empty></div>
-  else page = <Loading />
+  else page = <AppSkeleton />
   return <><WakeNotice />{page}</>
 }

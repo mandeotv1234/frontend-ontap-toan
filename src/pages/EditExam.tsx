@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Library, Plus, Printer, TriangleAlert } from 'lucid
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { AssignForm } from '../components/AssignForm'
-import { MathText } from '../components/MathText'
+import { EagerImages, MathText } from '../components/MathText'
 import { blank, QuestionEditor } from '../components/QuestionEditor'
 import { QuestionPreview } from '../components/QuestionView'
 import { Badge, Button, Empty, Field, LinkButton, Load, Modal, PageTitle, Section, useAction, useUi } from '../components/ui'
@@ -16,7 +16,7 @@ const useExam = (id?: string) => useQuery({ queryKey: ['exam', id], queryFn: () 
 
 export function EditExam() {
   const { id } = useParams()
-  return <Load q={useExam(id)}>{(e) => <Editor e={e} />}</Load>
+  return <Load q={useExam(id)} shape="exam">{(e) => <Editor e={e} />}</Load>
 }
 function Editor({ e }: { e: Exam }) {
   const nav = useNavigate()
@@ -103,7 +103,7 @@ export function PrintExam() {
   const { id } = useParams()
   const [key, setKey] = useState(false)
   return (
-    <Load q={useExam(id)}>{(e) => (
+    <EagerImages value={true}><Load q={useExam(id)} shape="exam">{(e) => (
       <div className="mx-auto max-w-3xl bg-white p-6 text-[15px] sm:p-10">
         <div className="no-print mb-8 flex flex-wrap items-center gap-3 rounded-xl bg-brand-wash p-3"><Button onClick={() => print()}><Printer className="size-4" />In hoặc lưu PDF</Button><label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="size-5 accent-brand" checked={key} onChange={(x) => setKey(x.target.checked)} />Kèm đáp án và lời giải</label><LinkButton to={`/de/${id}`} look="ghost">Quay lại đề</LinkButton></div>
         <h1 className="text-center text-xl font-bold uppercase">{e.title}</h1>
@@ -120,6 +120,6 @@ export function PrintExam() {
           ))}
         </ol>
       </div>
-    )}</Load>
+    )}</Load></EagerImages>
   )
 }

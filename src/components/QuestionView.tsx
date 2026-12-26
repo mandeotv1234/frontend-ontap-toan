@@ -15,10 +15,10 @@ export function QuestionView({ q, value, onChange, answer }: Props) {
   const tf = Array.isArray(value) ? value : [null, null, null, null]
   const mark = (ok: boolean) => (ok ? 'border-good bg-good-wash' : 'border-pen bg-pen-wash')
   return (
-    <div className="space-y-5">
+    <div className="@container space-y-5">
       <MathText className="text-base sm:text-[17px]">{q.stem}</MathText>
       {q.kind === 'mcq' && (
-        <div className="grid gap-2.5" role="radiogroup" aria-label="Các phương án">
+        <div className="grid gap-2.5 @3xl:grid-cols-2" role="radiogroup" aria-label="Các phương án">
           {q.options.map((o, i) => {
             const picked = value === i, right = answer === i
             return (
@@ -68,10 +68,10 @@ export function QuestionView({ q, value, onChange, answer }: Props) {
 /** Bản xem gọn cho giáo viên, đáp án đúng được tô màu. */
 export function QuestionPreview({ q, solution = true }: { q: { kind: Kind; stem: string; options: string[]; answer: Answer; solution: string }; solution?: boolean }) {
   return (
-    <div className="space-y-3">
+    <div className="@container space-y-3">
       <MathText>{q.stem || '*Chưa có nội dung*'}</MathText>
       {q.kind !== 'short' && (
-        <ul className="grid gap-1.5 sm:grid-cols-2">
+        <ul className={`grid gap-1.5 @lg:grid-cols-2 ${q.kind === 'mcq' ? '@5xl:grid-cols-4' : ''}`}>
           {q.options.map((o, i) => {
             const ok = Array.isArray(q.answer) ? q.answer[i] === true : q.answer === i
             return (

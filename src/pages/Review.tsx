@@ -16,7 +16,7 @@ export function Review() {
   const nav = useNavigate()
   const q = useQuery({ queryKey: ['review', id], queryFn: () => api.get<Attempt>(`${student ? '' : '/teacher'}/attempts/${id}`) })
   return (
-    <Load q={q}>{(a) => (
+    <Load q={q} shape="review">{(a) => (
       <>
         <button type="button" onClick={() => nav(-1)} className="no-print mb-3 flex items-center gap-1.5 text-sm font-semibold text-soft hover:text-brand"><ArrowLeft className="size-4" />Quay lại</button>
         <PageTitle title={a.title} note={<>{!student && <b className="text-ink">{a.student} · </b>}{a.submitted_at ? `Nộp lúc ${when(a.submitted_at)}` : 'Chưa nộp'}</>} />
@@ -56,7 +56,7 @@ function Questions({ a, student }: { a: Attempt; student: boolean }) {
   const go = (i: number) => setParams({ cau: qs[i].id }, { replace: true, preventScrollReset: true })
   const hasAi = student && ai.data?.enabled
   return (
-    <div className={`mt-5 grid items-start gap-5 ${hasAi ? 'lg:grid-cols-[1fr_380px]' : ''}`}>
+    <div className={`mt-5 grid items-start gap-5 ${hasAi ? 'lg:grid-cols-[1fr_380px] 2xl:grid-cols-[1fr_460px]' : ''}`}>
       <div className="min-w-0">
         <nav className="mb-4 flex gap-1.5 overflow-x-auto p-1" aria-label="Các câu">
           {qs.map((x, i) => <button key={x.id} type="button" onClick={() => go(i)} aria-current={i === at} aria-label={`Câu ${i + 1}, ${x.correct ? 'đúng' : x.earned ? 'đúng một phần' : 'sai'}`} className={`size-10 shrink-0 rounded-lg text-sm font-bold ${tone(x)} ${i === at ? 'ring-3 ring-brand/50' : ''}`}>{i + 1}</button>)}
@@ -108,7 +108,7 @@ function Tutor({ attempt, question, number, correct, left, onClose }: { attempt:
   const starters = [correct ? 'Có cách giải nào nhanh hơn không?' : 'Mình sai ở đâu?', 'Giải thích từng bước thật dễ hiểu', 'Học phần này thế nào cho chắc?', 'Cho mình một câu tương tự để luyện']
   const bubble = (m: Pick<Msg, 'role' | 'content'>, k: React.Key) => m.role === 'user'
     ? <div key={k} className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-brand px-3.5 py-2 text-sm whitespace-pre-wrap text-white">{m.content}</div>
-    : <div key={k} className="max-w-full rounded-2xl rounded-bl-md bg-brand-wash px-3.5 py-2.5 text-sm">{m.content ? <MathText>{m.content}</MathText> : <span className="animate-pulse text-soft">Đang suy nghĩ…</span>}</div>
+    : <div key={k} className="max-w-full rounded-2xl rounded-bl-md bg-brand-wash px-3.5 py-2.5 text-sm">{m.content ? <MathText>{m.content}</MathText> : <span role="status" aria-label="Đang suy nghĩ" className="flex h-5 items-center gap-1.5">{[0, 150, 300].map((d) => <i key={d} className="size-2 animate-bounce rounded-full bg-brand/60" style={{ animationDelay: `${d}ms` }} />)}</span>}</div>
   return (
     <section aria-label="Hỏi AI" className="flex h-dvh flex-col lg:card lg:h-[min(680px,calc(100dvh-3rem))] lg:overflow-hidden">
       <header className="flex items-center gap-2 border-b border-line px-4 py-3">
@@ -117,6 +117,7 @@ function Tutor({ attempt, question, number, correct, left, onClose }: { attempt:
       </header>
       <div ref={box} className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
         {old.data?.length === 0 && !live && <p className="text-sm text-soft">AI đã biết đề, đáp án và câu trả lời của bạn. Chọn một gợi ý hoặc tự gõ câu hỏi.</p>}
+        {old.isPending && <><div className="bone ml-auto h-9 w-1/2 rounded-2xl" /><div className="bone h-24 rounded-2xl" /></>}
         {old.data?.map((m) => bubble(m, m.id))}
         {live && <>{bubble({ role: 'user', content: live.ask }, 'ask')}{bubble({ role: 'assistant', content: live.reply }, 'reply')}</>}
         {!live && <div className="flex flex-wrap gap-2">{starters.map((s) => <button key={s} type="button" disabled={!left} onClick={() => void send(s)} className="rounded-xl border border-line px-3 py-2 text-left text-sm font-medium hover:border-brand hover:text-brand disabled:opacity-50">{s}</button>)}</div>}

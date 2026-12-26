@@ -31,13 +31,13 @@ export function TeacherHome() {
           <Button type="submit" className="max-sm:mt-1 max-sm:w-full"><Sparkles className="size-4" />Tạo đề</Button>
         </form>
       </Hero>
-      <Load q={q}>{(h) => (
+      <Load q={q} shape="stats">{(h) => (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat icon={Users} label="Học sinh" value={h.students} note={`trong ${h.classes} lớp`} /><Stat icon={FileText} label="Đề thi" value={h.exams} /><Stat icon={CirclePlay} label="Bài đang mở" value={h.active} /><Stat icon={Gauge} label="Điểm trung bình" value={num(h.average)} note="30 ngày qua" /></div>
           {!h.classes || !h.exams ? (
             <div className="mt-5"><Empty title="Bắt đầu với ba bước"><ol className="list-decimal space-y-1 pl-5 text-left"><li>Tạo lớp và gửi mã lớp cho học sinh.</li><li>Tạo đề bằng AI hoặc soạn tay, kiểm tra rồi duyệt.</li><li>Giao đề cho lớp và theo dõi kết quả.</li></ol><div className="flex gap-2"><LinkButton to="/lop" look="outline">Tạo lớp</LinkButton><LinkButton to="/de/moi">Tạo đề</LinkButton></div></Empty></div>
           ) : (
-            <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
+            <div className="mt-5 grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
               <Section title="Bài đã giao gần đây">
                 <ul className="divide-y divide-line">
                   {h.assignments.map((a) => <li key={a.id}><Link to={`/ket-qua/${a.id}`} className="flex items-center gap-3 py-3 hover:text-brand"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-soft">{a.class_name} · {a.closes_at ? `hạn ${when(a.closes_at)}` : 'không hạn'}</p></div><div className="text-right text-sm"><b>{a.submitted}/{a.students}</b> nộp<div className="text-soft">TB {num(a.average)}</div></div></Link></li>)}
@@ -45,7 +45,7 @@ export function TeacherHome() {
                 </ul>
               </Section>
               <Section title="Chuyên đề học sinh yếu nhất"><RateBars items={rates(h.topics)} none="Có bài nộp sẽ thấy ở đây" /></Section>
-              <Section title="Vừa nộp bài" className="lg:col-span-2">
+              <Section title="Vừa nộp bài" className="lg:max-2xl:col-span-2">
                 <ul className="divide-y divide-line">
                   {h.recent.map((r) => <li key={r.id}><Link to={`/bai-lam/${r.id}`} className="flex items-center gap-3 py-2.5 hover:text-brand"><Avatar name={r.student} /><div className="min-w-0 flex-1"><p className="truncate"><b>{r.student}</b> <span className="text-soft">· {r.title}</span></p><p className="text-sm text-soft">{when(r.submitted_at)}</p></div><b className="text-lg tabular-nums">{num(r.score)}</b></Link></li>)}
                   {!h.recent.length && <li className="text-sm text-soft">Chưa có bài nộp.</li>}
@@ -66,14 +66,14 @@ export function Exams() {
   return (
     <>
       <PageTitle title="Đề thi"><LinkButton to="/de/moi"><Plus className="size-4" />Tạo đề</LinkButton></PageTitle>
-      <Load q={q}>{(all) => {
+      <Load q={q} shape="cards">{(all) => {
         const list = all.filter((e) => e.title.toLowerCase().includes(find.toLowerCase()) && (!grade || e.grade === +grade))
         return all.length ? (
           <>
             <div className="mb-4 flex gap-2"><input className="field max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => setFind(e.target.value)} /><select className="field w-32" aria-label="Khối" value={grade} onChange={(e) => setGrade(e.target.value)}><option value="">Mọi khối</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></div>
-            <ul className="grid gap-3 md:grid-cols-2">
+            <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {list.map((e) => (
-                <li key={e.id}><Link to={`/de/${e.id}`} className="card block h-full p-4 transition hover:border-brand">
+                <li key={e.id}><Link to={`/de/${e.id}`} className="card-link h-full p-4">
                   <div className="mb-2 flex flex-wrap gap-1.5"><Badge tone="blue">Lớp {e.grade}</Badge>{e.status === 'published' ? <Badge tone="green">Đã duyệt</Badge> : <Badge>Bản nháp</Badge>}{e.flags > 0 && <Badge tone="yellow">{e.flags} câu cần kiểm tra</Badge>}</div>
                   <h2 className="font-bold">{e.title}</h2>
                   <p className="mt-1 text-sm text-soft">{e.questions} câu{e.duration_min ? ` · ${e.duration_min} phút` : ''} · {e.attempts} bài nộp · sửa {when(e.updated_at)}</p>
@@ -106,9 +106,9 @@ export function Classes() {
   return (
     <>
       <PageTitle title="Lớp học"><Button onClick={() => setAdd(true)}><Plus className="size-4" />Tạo lớp</Button></PageTitle>
-      <Load q={q}>{(list) => list.length ? (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((c) => <li key={c.id}><Link to={`/lop/${c.id}`} className="card block p-5 transition hover:border-brand"><div className="flex items-center justify-between"><h2 className="text-xl font-extrabold">{c.name}</h2>{c.archived ? <Badge>Lưu trữ</Badge> : <Badge tone="blue">Lớp {c.grade}</Badge>}</div><p className="mt-2 text-sm text-soft">{c.students} học sinh · {c.assignments} bài đã giao</p><p className="mt-3 text-sm">Mã lớp <b className="rounded bg-marker-wash px-2 py-0.5 tracking-widest">{c.join_code}</b></p></Link></li>)}
+      <Load q={q} shape="cards">{(list) => list.length ? (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          {list.map((c) => <li key={c.id}><Link to={`/lop/${c.id}`} className="card-link p-5"><div className="flex items-center justify-between"><h2 className="text-xl font-extrabold">{c.name}</h2>{c.archived ? <Badge>Lưu trữ</Badge> : <Badge tone="blue">Lớp {c.grade}</Badge>}</div><p className="mt-2 text-sm text-soft">{c.students} học sinh · {c.assignments} bài đã giao</p><p className="mt-3 text-sm">Mã lớp <b className="rounded bg-marker-wash px-2 py-0.5 tracking-widest">{c.join_code}</b></p></Link></li>)}
         </ul>
       ) : <Empty title="Chưa có lớp nào"><span>Tạo lớp để nhận mã, học sinh nhập mã là vào lớp.</span><Button onClick={() => setAdd(true)}>Tạo lớp</Button></Empty>}</Load>
       {add && <Modal title="Tạo lớp" onClose={() => setAdd(false)}><ClassForm onDone={(id) => nav(`/lop/${id}`)} /></Modal>}
@@ -133,7 +133,7 @@ export function ClassPage() {
           <Button look="marker" onClick={() => navigator.clipboard.writeText(c.join_code).then(() => toast('Đã chép mã lớp'), () => toast(`Mã lớp: ${c.join_code}`))}><Copy className="size-4" />Mã lớp <span className="tracking-widest">{c.join_code}</span></Button>
           <Button look="outline" onClick={() => setEdit(true)}>Sửa lớp</Button>
         </PageTitle>
-        <div className="grid items-start gap-5 lg:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
           <Section title="Bài đã giao">
             <ul className="divide-y divide-line">
               {c.assignments.map((a) => <li key={a.id}><Link to={`/ket-qua/${a.id}`} className="flex items-center gap-3 py-3 hover:text-brand"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-soft">{a.closes_at ? `Hạn ${when(a.closes_at)}` : `Giao ${when(a.opens_at)}`}</p></div><div className="text-right text-sm"><b>{a.submitted}/{c.members.length}</b> nộp<div className="text-soft">TB {num(a.average)}</div></div></Link></li>)}
@@ -142,7 +142,7 @@ export function ClassPage() {
           </Section>
           <Section title="Tỉ lệ đúng theo chuyên đề, yếu nhất trước"><RateBars items={rates(c.topics)} none="Có bài nộp sẽ thấy ở đây" /></Section>
           <Section title="Học sinh" className="lg:col-span-2" action={!!c.members.length && <Button look="ghost" onClick={() => downloadCsv(`${c.name}.csv`, [['Họ tên', 'Email', 'Số bài đã làm', 'Điểm trung bình'], ...c.members.map((m) => [m.name, m.email, m.done, m.average])])}><Download className="size-4" />Tải CSV</Button>}>
-            <ul className="divide-y divide-line">
+            <ul className="grid grid-cols-1 gap-x-10 xl:grid-cols-2 [&>li]:border-b [&>li]:border-line">
               {c.members.map((m) => (
                 <li key={m.id} className="flex items-center gap-3 py-2.5">
                   <Avatar name={m.name} />
@@ -192,12 +192,12 @@ export function Results() {
             <Button look="soft" onClick={() => downloadCsv(`${r.class_name} - ${r.title}.csv`, [['Họ tên', 'Email', 'Điểm', 'Số lượt', 'Nộp lúc', 'Thời gian (phút)', 'Rời trang'], ...r.students.map((s) => [s.name, s.email, s.score, s.attempts, s.submitted_at && when(s.submitted_at), s.seconds === null ? null : Math.round(s.seconds / 6) / 10, s.tab_leaves])])}><Download className="size-4" />Tải CSV</Button>
           </PageTitle>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="Đã nộp" value={`${scores.length}/${r.students.length}`} /><Stat label="Điểm trung bình" value={num(scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null)} /><Stat label="Trung vị" value={num(median)} /><Stat label="Từ 5 điểm" value={scores.length ? pct(scores.filter((s) => s >= 5).length / scores.length) : '–'} /></div>
-          <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
+          <div className="mt-5 grid gap-5 lg:grid-cols-2">
             <Section title="Phổ điểm"><Histogram scores={scores} /></Section>
             <Section title="Theo chuyên đề, yếu nhất trước"><RateBars items={rates(r.topics)} /></Section>
           </div>
           <Section title="Học sinh" className="mt-5">
-            <ul className="divide-y divide-line">
+            <ul className="grid grid-cols-1 gap-x-10 xl:grid-cols-2 [&>li]:border-b [&>li]:border-line">
               {r.students.map((s) => {
                 const body = (
                   <>

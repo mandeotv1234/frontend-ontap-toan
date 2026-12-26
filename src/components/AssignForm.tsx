@@ -18,7 +18,7 @@ export function AssignForm({ exam, current, onDone }: { exam?: string; current?:
       save.mutate({ class_ids: ids, opens_at: fromLocal(String(f.get('opens'))), closes_at: fromLocal(String(f.get('closes'))), max_attempts: Number(f.get('max')), shuffle: f.get('shuffle') === 'on', show_answers: f.get('show') })
     }}>
       {!current && (
-        <Load q={classes}>{(all) => {
+        <Load q={classes} shape="rows">{(all) => {
           const list = all.filter((c) => !c.archived)
           return list.length ? (
             <fieldset><legend className="mb-1.5 text-sm font-semibold">Giao cho lớp</legend><div className="flex flex-wrap gap-2">{list.map((c) => <label key={c.id} className="cursor-pointer rounded-xl border border-line px-3.5 py-2 text-sm font-semibold has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:ring-3"><input type="checkbox" className="sr-only" checked={ids.includes(c.id)} onChange={(e) => setIds(e.target.checked ? [...ids, c.id] : ids.filter((x) => x !== c.id))} />{c.name} ({c.students})</label>)}</div></fieldset>
