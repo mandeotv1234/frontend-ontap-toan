@@ -1,17 +1,20 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { UserPlus } from 'lucide-react'
 import { useDeferredValue, useState, type FormEvent } from 'react'
+import { CheckedField, NewPassword } from '../components/CheckedField'
 import { useUser } from '../components/Layout'
 import { Badge, Button, Field, Load, Modal, PageTitle, Section, Stat, useAction } from '../components/ui'
 import { api } from '../lib/api'
 import { num, when } from '../lib/format'
 import type { Role } from '../lib/types'
+import { checkEmail, checkName, checkPassword } from '../lib/validate'
 
 export function Account() {
   const u = useUser()
   const qc = useQueryClient()
   const profile = useAction((b: object) => api.put('/me', b), { refresh: [['me']], ok: 'Đã lưu hồ sơ' })
   const pass = useAction((b: object) => api.put('/me/password', b), { ok: 'Đã đổi mật khẩu, các thiết bị khác đã đăng xuất' })
+  const [round, setRound] = useState(0)
   const data = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), Object.fromEntries(new FormData(e.currentTarget)))
   return (
     <>
@@ -19,15 +22,15 @@ export function Account() {
       <div className="grid items-start gap-5 md:grid-cols-2">
         <Section title="Hồ sơ">
           <form className="space-y-4" onSubmit={(e) => { const f = data(e); profile.mutate({ name: f.name, grade: f.grade ? Number(f.grade) : null }, { onSuccess: () => void qc.invalidateQueries({ queryKey: ['me'] }) }) }}>
-            <Field label="Họ và tên"><input className="field" name="name" defaultValue={u.name} required maxLength={80} /></Field>
+            <CheckedField label="Họ và tên" name="name" initial={u.name} check={checkName} />
             {u.role === 'student' && <Field label="Khối lớp"><select className="field" name="grade" defaultValue={u.grade ?? 12}><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field>}
             <Button type="submit" busy={profile.isPending}>Lưu hồ sơ</Button>
           </form>
         </Section>
         <Section title="Đổi mật khẩu">
-          <form className="space-y-4" onSubmit={(e) => { const form = e.currentTarget; pass.mutate(data(e), { onSuccess: () => form.reset() }) }}>
-            <Field label="Mật khẩu hiện tại"><input className="field" name="current" type="password" required autoComplete="current-password" /></Field>
-            <Field label="Mật khẩu mới" hint="Ít nhất 8 ký tự"><input className="field" name="next" type="password" required minLength={8} autoComplete="new-password" /></Field>
+          <form key={round} className="space-y-4" onSubmit={(e) => pass.mutate(data(e), { onSuccess: () => setRound(round + 1) })}>
+            <CheckedField label="Mật khẩu hiện tại" name="current" type="password" autoComplete="current-password" check={(v) => (v ? '' : 'Hãy nhập mật khẩu hiện tại')} />
+            <NewPassword name="next" label="Mật khẩu mới" />
             <Button type="submit" busy={pass.isPending}>Đổi mật khẩu</Button>
           </form>
         </Section>
@@ -90,9 +93,9 @@ export function Admin() {
       {edit && (
         <Modal title={edit === 'new' ? 'Thêm tài khoản' : edit.name} onClose={() => setEdit(undefined)}>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); save.mutate({ ...f, active: f.active === 'on', password: f.password || null }) }}>
-            {edit === 'new' && <><Field label="Họ và tên"><input className="field" name="name" required maxLength={80} /></Field><Field label="Email"><input className="field" name="email" type="email" required /></Field></>}
+            {edit === 'new' && <><CheckedField label="Họ và tên" name="name" check={checkName} /><CheckedField label="Email" name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} check={checkEmail} /></>}
             <Field label="Vai trò"><select className="field" name="role" defaultValue={edit === 'new' ? 'teacher' : edit.role}>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-            <Field label={edit === 'new' ? 'Mật khẩu ban đầu' : 'Đặt lại mật khẩu'} hint={edit === 'new' ? 'Ít nhất 8 ký tự' : 'Để trống nếu không đổi'}><input className="field" name="password" type="text" autoComplete="off" minLength={8} required={edit === 'new'} /></Field>
+            <CheckedField label={edit === 'new' ? 'Mật khẩu ban đầu' : 'Đặt lại mật khẩu'} name="password" type="text" autoComplete="off" check={(v) => ((v || edit === 'new') && checkPassword(v) ? 'Cần 8 đến 64 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt, không dấu' : '')} below={<p className="mt-1 text-xs text-soft">{edit === 'new' ? 'Gửi mật khẩu này cho người dùng, họ tự đổi sau.' : 'Để trống nếu không đổi.'}</p>} />
             {edit !== 'new' && <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="active" defaultChecked={edit.active} className="size-5 accent-brand" />Cho phép đăng nhập</label>}
             <Button type="submit" busy={save.isPending} className="w-full">Lưu</Button>
           </form>
