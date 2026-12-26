@@ -129,7 +129,7 @@ export function AdminUsers() {
       </div>
       <div className="mb-4"><Pick name="loc" label="Lọc tài khoản" options={{ '': 'Tất cả', pending: 'Chờ duyệt', online: 'Đang trực tuyến', doing: 'Đang làm bài', new: 'Mới trong 7 ngày', locked: 'Đã khóa' }} /></div>
       <Load q={users} shape="rows">{(d) => d.items.length ? (
-        <Paged items={d.items} total={d.total} size={20} unit="tài khoản">{(list) => (
+        <Paged items={d.items} total={d.total} size={10} always unit="tài khoản">{(list) => (
           <ul className="card divide-y divide-line px-4 sm:px-5">
             {list.map((r) => (
               <li key={r.id} className="grid items-center gap-x-6 gap-y-2 py-3.5 max-md:grid-cols-[1fr_auto] md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto]">
@@ -190,7 +190,7 @@ export function AdminFeedback() {
           </div>
           <div className="mt-6 mb-4"><Pick name="loc" label="Lọc đánh giá" options={{ '': `Tất cả (${d.count})`, unread: `Chưa xem (${d.unread})`, low: `Chưa hài lòng (${d.low})`, comment: `Có lời góp ý (${d.comments})` }} /></div>
           {d.items.length ? (
-            <Paged items={d.items} total={d.total} size={10} unit="đánh giá">{(list) => (
+            <Paged items={d.items} total={d.total} size={10} always unit="đánh giá">{(list) => (
               <ul className="grid gap-3">
                 {list.map((x) => (
                   <li key={x.id} className="card p-4 sm:p-5">

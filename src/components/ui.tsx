@@ -76,8 +76,8 @@ export function useFilters() {
     }, { replace: true, preventScrollReset: true }),
   }
 }
-/** Chia danh sách thành từng trang, số trang hiện tại nằm ở ?trang=. Có `total` là máy chủ đã chia sẵn, `items` chỉ gồm trang này. */
-export function Paged<T>({ items, total, size, unit, children }: { items: T[]; total?: number; size: number; unit: string; children: (part: T[]) => ReactNode }) {
+/** Chia danh sách thành từng trang, số trang hiện tại nằm ở ?trang=. Có `total` là máy chủ đã chia sẵn, `items` chỉ gồm trang này. `always`: một trang vẫn hiện thanh phân trang. */
+export function Paged<T>({ items, total, size, unit, always, children }: { items: T[]; total?: number; size: number; unit: string; always?: boolean; children: (part: T[]) => ReactNode }) {
   const f = useFilters()
   const top = useRef<HTMLDivElement>(null)
   const all = total ?? items.length
@@ -92,7 +92,7 @@ export function Paged<T>({ items, total, size, unit, children }: { items: T[]; t
   return (
     <div ref={top} className="scroll-mt-20">
       {children(total === undefined ? items.slice((at - 1) * size, at * size) : items)}
-      {pages > 1 && (
+      {(pages > 1 || always) && (
         <nav aria-label="Phân trang" className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-soft tabular-nums">{(at - 1) * size + 1}–{Math.min(at * size, all)} trong {all} {unit}</p>
           <div className="flex items-center gap-1">
