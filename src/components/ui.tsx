@@ -76,11 +76,12 @@ export function useFilters() {
     }, { replace: true, preventScrollReset: true }),
   }
 }
-/** Chia danh sách thành từng trang, số trang hiện tại nằm ở ?trang= */
-export function Paged<T>({ items, size, unit, children }: { items: T[]; size: number; unit: string; children: (part: T[]) => ReactNode }) {
+/** Chia danh sách thành từng trang, số trang hiện tại nằm ở ?trang=. Có `total` là máy chủ đã chia sẵn, `items` chỉ gồm trang này. */
+export function Paged<T>({ items, total, size, unit, children }: { items: T[]; total?: number; size: number; unit: string; children: (part: T[]) => ReactNode }) {
   const f = useFilters()
   const top = useRef<HTMLDivElement>(null)
-  const pages = Math.max(1, Math.ceil(items.length / size))
+  const all = total ?? items.length
+  const pages = Math.max(1, Math.ceil(all / size))
   const at = Math.min(pages, Math.max(1, Math.floor(Number(f.get('trang'))) || 1))
   const go = (p: number) => {
     f.set('trang', p > 1 ? String(p) : '')
@@ -90,10 +91,10 @@ export function Paged<T>({ items, size, unit, children }: { items: T[]; size: nu
   const box = 'grid size-10 place-items-center rounded-xl text-sm font-semibold transition disabled:opacity-40'
   return (
     <div ref={top} className="scroll-mt-20">
-      {children(items.slice((at - 1) * size, at * size))}
+      {children(total === undefined ? items.slice((at - 1) * size, at * size) : items)}
       {pages > 1 && (
         <nav aria-label="Phân trang" className="mt-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-soft tabular-nums">{(at - 1) * size + 1}–{Math.min(at * size, items.length)} trong {items.length} {unit}</p>
+          <p className="text-sm text-soft tabular-nums">{(at - 1) * size + 1}–{Math.min(at * size, all)} trong {all} {unit}</p>
           <div className="flex items-center gap-1">
             <button type="button" aria-label="Trang trước" disabled={at === 1} onClick={() => go(at - 1)} className={`${box} text-soft enabled:hover:bg-brand-wash enabled:hover:text-brand`}><ChevronLeft className="size-5" /></button>
             {near.map((p, i) => (

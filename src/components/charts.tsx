@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { day, KINDS, num, pct } from '../lib/format'
 import type { KindRate, Week } from '../lib/types'
@@ -28,12 +28,13 @@ export function Histogram({ scores, unit = 'học sinh' }: { scores: number[]; u
 }
 
 export interface Column { key: string; value: number; text: string; label: string; title: string; to?: string; on?: boolean; bad?: boolean }
-/** Biểu đồ cột dùng chung. Cột có `to` thì bấm được; `bad` là cột cần chú ý, luôn kèm chú thích bằng chữ ở nơi gọi. */
-export function Columns({ items, max, axis, small }: { items: Column[]; max?: number; axis?: string; small?: boolean }) {
+/** Biểu đồ cột dùng chung. Cột có `to` thì bấm được; `bad` là cột cần chú ý, luôn kèm chú thích bằng chữ ở nơi gọi. `latest`: màn hình hẹp thì cuộn sẵn tới cột cuối. */
+export function Columns({ items, max, axis, small, latest }: { items: Column[]; max?: number; axis?: string; small?: boolean; latest?: boolean }) {
+  const box = useCallback((el: HTMLDivElement | null) => { if (el && latest) el.scrollLeft = el.scrollWidth }, [latest])
   const top = Math.max(max ?? 1, ...items.map((i) => i.value))
   const cell = 'group flex h-full min-w-7 flex-1 flex-col justify-end'
   return (
-    <div className="overflow-x-auto">
+    <div ref={box} className="overflow-x-auto">
       <div className="min-w-fit">
         <div className={`flex items-end gap-1 border-b border-line ${small ? 'h-28' : 'h-52'}`}>
           {items.map((i) => {

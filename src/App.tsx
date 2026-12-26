@@ -26,7 +26,11 @@ const EditExam = lazy(() => import('./pages/EditExam').then((m) => ({ default: m
 const PrintExam = lazy(() => import('./pages/EditExam').then((m) => ({ default: m.PrintExam })))
 const Bank = lazy(() => import('./pages/Bank').then((m) => ({ default: m.Bank })))
 const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })))
-const Admin = lazy(() => import('./pages/Account').then((m) => ({ default: m.Admin })))
+const A = () => import('./pages/Admin')
+const AdminHome = lazy(() => A().then((m) => ({ default: m.AdminHome })))
+const AdminUsers = lazy(() => A().then((m) => ({ default: m.AdminUsers })))
+const AdminFeedback = lazy(() => A().then((m) => ({ default: m.AdminFeedback })))
+const AdminSettings = lazy(() => A().then((m) => ({ default: m.AdminSettings })))
 
 export function App() {
   const me = useMe()
@@ -34,7 +38,7 @@ export function App() {
   let page
   if (signedOut) page = <Welcome />
   else if (me.data) {
-    const student = me.data.role === 'student'
+    const student = me.data.role === 'student', admin = me.data.role === 'admin'
     page = (
       <UserCtx value={me.data}>
         <Suspense fallback={<AppSkeleton />}>
@@ -52,7 +56,7 @@ export function App() {
                 </>
               ) : (
                 <>
-                  <Route index element={<TeacherHome />} />
+                  <Route index element={admin ? <AdminHome /> : <TeacherHome />} />
                   <Route path="/de" element={<Exams />} />
                   <Route path="/de/moi" element={<CreateExam />} />
                   <Route path="/de/:id" element={<EditExam />} />
@@ -65,7 +69,14 @@ export function App() {
               )}
               <Route path="/bai-lam/:id" element={<Review />} />
               <Route path="/tai-khoan" element={<Account />} />
-              {me.data.role === 'admin' && <Route path="/quan-tri" element={<Admin />} />}
+              {admin && (
+                <>
+                  <Route path="/nguoi-dung" element={<AdminUsers />} />
+                  <Route path="/danh-gia" element={<AdminFeedback />} />
+                  <Route path="/cai-dat" element={<AdminSettings />} />
+                  <Route path="/quan-tri" element={<Navigate to="/" replace />} />
+                </>
+              )}
               <Route path="/dang-nhap" element={<Navigate to="/" replace />} />
               <Route path="*" element={<Empty title="Không có trang này"><LinkButton to="/">Về trang chủ</LinkButton></Empty>} />
             </Route>

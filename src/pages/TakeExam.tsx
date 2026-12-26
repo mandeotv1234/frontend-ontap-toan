@@ -49,7 +49,7 @@ function Player({ a }: { a: Attempt & { loaded: number } }) {
     } catch (e) {
       dirty.current = { ...batch, ...dirty.current }
       setSync('offline')
-      if (e instanceof ApiError && e.status === 409) { finished.current = true; localStorage.removeItem(key); nav(`/bai-lam/${a.id}`, { replace: true }) }
+      if (e instanceof ApiError && e.status === 409) { finished.current = true; localStorage.removeItem(key); nav(`/bai-lam/${a.id}`, { replace: true, state: { submitted: a.id } }) }
     }
   }, [a.id, key, nav])
 
@@ -68,7 +68,7 @@ function Player({ a }: { a: Attempt & { loaded: number } }) {
     finished.current = true
     localStorage.removeItem(key)
     for (const k of ['tasks', 'stats', 'history', 'mistakes']) void qc.invalidateQueries({ queryKey: [k] })
-    nav(`/bai-lam/${a.id}`, { replace: true })
+    nav(`/bai-lam/${a.id}`, { replace: true, state: { submitted: a.id } })
   }, [a.id, key, nav, qc, toast])
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])

@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Bot, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Columns, Outcome, RateBars } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
 import { QuestionView } from '../components/QuestionView'
+import { SurveyAfterExam } from '../components/Survey'
 import { Badge, Button, Empty, LinkButton, Load, PageTitle, Section } from '../components/ui'
 import { api, ApiError, streamChat } from '../lib/api'
 import { day, duration, KINDS, LEVELS, num, progress, when } from '../lib/format'
@@ -15,6 +16,8 @@ export function Review() {
   const { id } = useParams()
   const student = useUser().role === 'student'
   const nav = useNavigate()
+  // Bài vừa nộp xong; đổi câu làm mất state của địa chỉ nên giữ lại từ đầu.
+  const [fresh] = useState((useLocation().state as { submitted?: string } | null)?.submitted)
   const q = useQuery({ queryKey: ['review', id], queryFn: () => api.get<Attempt>(`${student ? '' : '/teacher'}/attempts/${id}`) })
   return (
     <Load q={q} shape="review">{(a) => (
@@ -23,6 +26,7 @@ export function Review() {
         <PageTitle title={a.title} note={<>{!student && <b className="text-ink">{a.student} · </b>}{a.submitted_at ? `Nộp lúc ${when(a.submitted_at)}` : 'Chưa nộp'}</>} />
         {!a.submitted_at ? <Empty title="Bài này chưa nộp"><LinkButton to={`/lam-bai/${a.id}`}>Làm tiếp</LinkButton></Empty> : (
           <>
+            {student && fresh === a.id && <SurveyAfterExam attempt={a.id} />}
             <div className="grid gap-5 xl:grid-cols-2"><Score a={a} />{a.tries.length > 0 && <Tries a={a} />}</div>
             {a.reviewable ? <Questions a={a} student={student} /> : <div className="mt-5"><Empty title={a.show_answers === 'after_close' ? `Đáp án sẽ mở sau ${when(a.closes_at)}` : 'Thầy cô không mở đáp án cho bài này'} /></div>}
           </>
