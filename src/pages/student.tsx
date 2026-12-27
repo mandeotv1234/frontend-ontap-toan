@@ -102,7 +102,7 @@ export function StudentHome() {
   return (
     <>
       <Hero title={`Chào ${u.name.split(' ').at(-1)}!`}>
-        <p className="mt-2 text-white/85 sm:text-lg">{s?.topics[0] && s.topics[0].rate < 0.7 ? <>Phần <b className="text-white">{s.topics[0].topic}</b> đang yếu nhất. Ôn lại một lượt nhé.</> : 'Chọn lớp bên dưới để vào làm bài.'}</p>
+        <p className="mt-2 text-white/85 sm:text-lg">{s?.topics[0] && s.topics[0].rate < 0.7 ? <>Phần <b className="text-white">{s.topics[0].topic}</b> đang yếu nhất. Ôn lại một lượt nhé.</> : 'Vào lớp bên dưới để làm bài.'}</p>
         <div className="mt-5 flex flex-wrap items-center gap-2.5">
           <LinkButton to="/luyen-tap" look="marker">Tự luyện theo chuyên đề</LinkButton>
           <Link to="/cau-sai" className="inline-flex min-h-10 items-center rounded-xl bg-white/15 px-4 text-sm font-semibold hover:bg-white/25">Ôn câu sai</Link>
@@ -110,16 +110,16 @@ export function StudentHome() {
         </div>
       </Hero>
       {doing.length > 0 && <section className="mb-6"><h2 className="mb-3 text-lg font-bold">Đang làm dở</h2><ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{doing.map((t) => <TaskCard key={t.id} t={t} showClass />)}</ul></section>}
-      <h2 className="mb-3 text-lg font-bold">Chọn lớp</h2>
-      <Load q={rooms} shape="cards">{(list) => (
-        <ul className="grid gap-4 md:grid-cols-3">
+      <h2 className="mb-3 text-lg font-bold">Lớp của bạn</h2>
+      <Load q={rooms} shape="cards">{(list) => !list.length ? <Empty title={u.grade ? `Chưa có lớp ${u.grade} nào` : 'Bạn chưa chọn khối lớp'}><LinkButton to="/tai-khoan">{u.grade ? 'Xem lại khối lớp' : 'Chọn khối lớp'}</LinkButton></Empty> : (
+        <ul className={`grid gap-4 ${list.length > 1 ? 'md:grid-cols-2 xl:grid-cols-3' : ''}`}>
           {list.map((c) => {
             const todo = tasks.data?.filter((t) => t.class_id === c.id && !t.used && !isClosed(t) && !isSoon(t)).length
             return (
               <li key={c.id}><Link to={`/lop/${c.id}`} className="card-link flex h-full items-center gap-4 p-5">
                 <span className={`grid size-16 shrink-0 place-items-center rounded-2xl text-xl font-extrabold ${roomLook[c.grade]}`}>{c.name}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5"><b className="text-lg">Lớp {c.name}</b>{c.grade === u.grade && <Badge tone="blue">Khối của bạn</Badge>}</span>
+                  <b className="block text-lg">Lớp {c.name}</b>
                   <span className="block text-sm text-soft">{c.teacher ? `Thầy cô: ${c.teacher}` : 'Chưa có giáo viên'}</span>
                   <span className="mt-1 block text-sm font-semibold">{c.exams ? `${c.exams} bài thi${todo ? ` · ${todo} bài chưa thi` : ''}` : 'Chưa có bài thi'}</span>
                 </span>
@@ -144,7 +144,7 @@ export function StudentClass() {
   if (rooms.data && !c) return <Empty title="Không có lớp này"><LinkButton to="/">Về trang chủ</LinkButton></Empty>
   return (
     <>
-      <Link to="/" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-soft hover:text-brand"><ArrowLeft className="size-4" />Các lớp</Link>
+      <Link to="/" className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-soft hover:text-brand"><ArrowLeft className="size-4" />Trang chủ</Link>
       <PageTitle title={c ? `Lớp ${c.name}` : 'Lớp'} note={c?.teacher && `Thầy cô phụ trách: ${c.teacher}`} />
       <Load q={tasks} shape="cards">{(all) => {
         const rank = (t: Task) => (t.open_id ? 0 : isSoon(t) ? 2 : isClosed(t) ? 4 : t.used ? 3 : 1)

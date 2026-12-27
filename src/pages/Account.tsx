@@ -9,7 +9,7 @@ import { checkName } from '../lib/validate'
 export function Account() {
   const u = useUser()
   const qc = useQueryClient()
-  const profile = useAction((b: object) => api.put('/me', b), { refresh: [['me']], ok: 'Đã lưu hồ sơ' })
+  const profile = useAction((b: object) => api.put('/me', b), { refresh: [['me'], ['rooms'], ['tasks']], ok: 'Đã lưu hồ sơ' })
   const pass = useAction((b: object) => api.put('/me/password', b), { ok: 'Đã đổi mật khẩu, các thiết bị khác đã đăng xuất' })
   const [round, setRound] = useState(0)
   const data = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), Object.fromEntries(new FormData(e.currentTarget)))
