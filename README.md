@@ -18,6 +18,10 @@ Vào http://localhost:5173.
 1. Sửa `vercel.json`: thay `DOI-TEN-BACKEND` bằng tên dịch vụ trên Render.
 2. New Project > chọn repo này. Vercel tự nhận Vite.
 
+## Gửi email
+
+Thư mục `api/` là hàm chạy trên Vercel: `gui-mail` gửi thư qua Gmail (chỉ backend gọi được), `nhac-chuoi` được Vercel gọi mỗi chiều để nhắc học sinh mất chuỗi. Đặt `SMTP_EMAIL` và `SMTP_PASSWORD` (mật khẩu ứng dụng Gmail) trong Settings > Environment Variables rồi Redeploy. Chi tiết ở README của backend.
+
 ## Kiểm tra
 
 ```bash

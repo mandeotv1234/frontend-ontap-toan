@@ -4,7 +4,7 @@ export type Role = 'admin' | 'teacher' | 'student'
 export type Kind = 'mcq' | 'tf' | 'short'
 export type Level = 'NB' | 'TH' | 'VD' | 'VDC'
 export type Answer = number | (boolean | null)[] | string | null
-export interface User { id: string; email: string; name: string; role: Role; grade: number | null }
+export interface User { id: string; email: string; name: string; role: Role; grade: number | null; streak_mail: boolean }
 export interface Draft { kind: Kind; topic: string; level: Level; stem: string; options: string[]; answer: Answer; solution: string; points?: number }
 export interface Question extends Draft { id: string; points: number; review_flag: string | null }
 export interface BankQuestion extends Draft { id: string; grade: number; is_public: boolean; mine: boolean; total: number }

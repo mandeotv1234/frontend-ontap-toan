@@ -239,7 +239,9 @@ function ClassTeachers() {
 }
 export function AdminSettings() {
   const q = useQuery({ queryKey: ['admin', 'settings'], queryFn: () => api.get<Settings>('/admin/settings') })
+  const { toast } = useUi()
   const limits = useAction((b: object) => api.put('/admin/settings', b), { refresh: [['admin'], ['ai']], ok: 'Đã lưu hạn mức' })
+  const mail = useAction(() => api.post<{ to: string }>('/admin/mail-test'), { done: (r) => toast(`Đã gửi thư thử tới ${r.to}`) })
   return (
     <>
       <PageTitle title="Cài đặt" />
@@ -262,6 +264,12 @@ export function AdminSettings() {
           </Section>
         </div>
       )}</Load></div>
+      <Section title="Email thông báo" className="mt-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="max-w-2xl text-sm text-soft">Quản trị viên nhận thư khi có người đăng ký. Học sinh nhận thư khi chuỗi từ 2 ngày bị ngắt, mỗi chuỗi một lần.</p>
+          <Button look="outline" busy={mail.isPending} onClick={() => mail.mutate()}>Gửi thư thử</Button>
+        </div>
+      </Section>
     </>
   )
 }

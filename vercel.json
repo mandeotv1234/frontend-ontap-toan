@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/gui-mail.js": { "maxDuration": 30 },
+    "api/nhac-chuoi.js": { "maxDuration": 120 }
+  },
+  "crons": [{ "path": "/api/nhac-chuoi", "schedule": "0 10 * * *" }],
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://backend-ontap-toan.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
