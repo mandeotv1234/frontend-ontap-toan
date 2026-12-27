@@ -79,7 +79,7 @@ export function Exams() {
         return all.length ? (
           <>
             <div className="mb-4 flex flex-wrap gap-2"><input className="field sm:max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => f.set('tim', e.target.value)} />{!mine && <Select className="w-36" aria-label="Khối" value={grade} onChange={(v) => f.set('khoi', v)} options={[['', 'Mọi khối'], ...GRADES]} />}<Select className="w-52" aria-label="Nhóm đề" value={cat} onChange={(v) => f.set('nhom', v)} options={[['', 'Mọi nhóm đề'], ...Object.entries(CATEGORIES), ['khac', 'Khác']]} /></div>
-            <Paged items={list} size={12} unit="đề">{(part) => <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+            <Paged items={list} size={12} unit="đề" fill>{(part) => <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {part.map((e) => (
                 <li key={e.id}><Link to={`/de/${e.id}`} className="card-link h-full p-4">
                   <div className="mb-2 flex flex-wrap gap-1.5"><Badge tone="blue">Lớp {e.grade}</Badge>{e.category && <Badge>{CATEGORIES[e.category]}</Badge>}{e.status === 'published' ? <Badge tone="green">Đã duyệt</Badge> : <Badge>Bản nháp</Badge>}{e.flags > 0 && <Badge tone="yellow">{e.flags} câu cần kiểm tra</Badge>}</div>

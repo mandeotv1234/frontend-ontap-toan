@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, LoaderCircle, X, type LucideIcon } from 'lucide-react'
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { LabelId } from './Select'
 import { Skeleton, type Shape } from './Skeleton'
@@ -81,17 +81,47 @@ export function useFilters() {
     }, { replace: true, preventScrollReset: true }),
   }
 }
-/** Chia danh sách thành từng trang, số trang hiện tại nằm ở ?trang=. Có `total` là máy chủ đã chia sẵn, `items` chỉ gồm trang này. `always`: một trang vẫn hiện thanh phân trang. */
-export function Paged<T>({ items, total, size, unit, always, children }: { items: T[]; total?: number; size: number; unit: string; always?: boolean; children: (part: T[]) => ReactNode }) {
+/** Chia danh sách thành từng trang, số trang hiện tại nằm ở ?trang=. Có `total` là máy chủ đã chia sẵn, `items` chỉ gồm trang này. `always`: một trang vẫn hiện thanh phân trang.
+ *  `fill`: danh sách dạng lưới, thêm hàng cho vừa chiều cao màn hình, `size` là số mục ít nhất. */
+export function Paged<T>({ items, total, size: least, unit, always, fill, children }: { items: T[]; total?: number; size: number; unit: string; always?: boolean; fill?: boolean; children: (part: T[]) => ReactNode }) {
   const f = useFilters()
   const top = useRef<HTMLDivElement>(null)
   const all = total ?? items.length
+  const [fit, setFit] = useState({ size: least, height: 0 })
+  useLayoutEffect(() => {
+    if (!fill) return
+    const measure = () => {
+      const grid = top.current?.firstElementChild as HTMLElement | null
+      if (!grid?.children.length) return
+      const was = grid.style.minHeight
+      grid.style.minHeight = '' // đo chiều cao thật của thẻ, chưa bị kéo giãn
+      const css = getComputedStyle(grid), cols = css.gridTemplateColumns.split(' ').length, gap = parseFloat(css.rowGap) || 0
+      const row = Math.max(...[...grid.children].map((c) => c.getBoundingClientRect().height))
+      const below = 60 + parseFloat(getComputedStyle(grid.closest('main') ?? grid).paddingBottom) // thanh phân trang và lề dưới
+      const height = Math.floor(innerHeight - grid.getBoundingClientRect().top - scrollY - below)
+      grid.style.minHeight = was
+      const rows = Math.max(Math.ceil(least / cols), Math.floor((height + gap) / (row + gap)))
+      setFit((o) => (o.size === rows * cols && o.height === height ? o : { size: rows * cols, height }))
+    }
+    measure()
+    void document.fonts.ready.then(measure)
+    addEventListener('resize', measure)
+    return () => removeEventListener('resize', measure)
+  }, [fill, least, all])
+  const size = fill ? fit.size : least
   const pages = Math.max(1, Math.ceil(all / size))
   const at = Math.min(pages, Math.max(1, Math.floor(Number(f.get('trang'))) || 1))
   const go = (p: number) => {
     f.set('trang', p > 1 ? String(p) : '')
     if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView()
   }
+  // Trang đủ thẻ thì chia đều phần dư cho các hàng; trang cuối ít thẻ thì giữ nguyên cỡ thẻ, chỉ đẩy thanh phân trang xuống đáy.
+  useLayoutEffect(() => {
+    const grid = top.current?.firstElementChild as HTMLElement | null
+    if (!fill || !grid) return
+    grid.style.setProperty('min-height', pages > 1 && fit.height > 0 ? `${fit.height}px` : '')
+    grid.style.setProperty('align-content', at * size <= all ? '' : 'start')
+  })
   const near = Array.from({ length: pages }, (_, i) => i + 1).filter((p) => p === 1 || p === pages || Math.abs(p - at) <= 1)
   const box = 'grid size-10 place-items-center rounded-xl text-sm font-semibold transition disabled:opacity-40'
   return (

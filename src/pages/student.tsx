@@ -161,7 +161,7 @@ export function StudentClass() {
                 <input className="field sm:ml-auto sm:max-w-xs" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên trường, sở, năm" value={find} onChange={(e) => f.set('tim', e.target.value)} />
               </div>
             )}
-            {list.length ? <Paged items={list} size={12} unit="đề">{(part) => <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{part.map((t) => <TaskCard key={t.id} t={t} />)}</ul>}</Paged> : <p className="text-sm text-soft">Không có đề nào khớp.</p>}
+            {list.length ? <Paged items={list} size={12} unit="đề" fill>{(part) => <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{part.map((t) => <TaskCard key={t.id} t={t} />)}</ul>}</Paged> : <p className="text-sm text-soft">Không có đề nào khớp.</p>}
           </>
         )
           : <Empty title="Lớp chưa có bài thi nào"><span>Thầy cô giao bài là thấy ngay ở đây. Trong lúc chờ, bạn tự luyện theo chuyên đề nhé.</span><LinkButton to="/luyen-tap">Luyện tập</LinkButton></Empty>
