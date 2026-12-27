@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Activity, Check, FileCheck, Hourglass, Undo2, UserPlus, Users as People } from 'lucide-react'
+import { Activity, Check, FileCheck, Hourglass, Undo2, UserPlus, Users as People, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { CheckedField } from '../components/CheckedField'
@@ -99,7 +99,7 @@ function Approve({ who, onClose }: { who: Row; onClose: () => void }) {
   const [picked, setPicked] = useState('')
   const { confirm, toast } = useUi()
   const send = useAction((b: { approve: boolean; class_id?: string }) => api.post(`/admin/users/${who.id}/decision`, b), { refresh: [['admin']], done: (_, b) => { toast(b.approve ? `Đã duyệt ${who.name}` : 'Đã từ chối yêu cầu'); onClose() } })
-  const old = q.data?.teachers.find((t) => t.id === q.data.classes.find((c) => c.id === picked)?.teacher_id)
+  const names = (ids: string[]) => q.data?.teachers.filter((t) => ids.includes(t.id)).map((t) => t.name).join(', ')
   const reject = async () => {
     if (await confirm({ title: 'Từ chối yêu cầu?', body: `Yêu cầu của ${who.name} (${who.email}) sẽ bị xóa. Người này vẫn đăng ký lại được.`, action: 'Từ chối', danger: true })) send.mutate({ approve: false })
   }
@@ -107,8 +107,8 @@ function Approve({ who, onClose }: { who: Row; onClose: () => void }) {
     <Modal title="Duyệt giáo viên" onClose={onClose}>
       <div className="flex items-center gap-3"><Avatar name={who.name} /><div className="min-w-0"><p className="font-semibold">{who.name}</p><p className="text-sm wrap-anywhere text-soft">{who.email}</p></div></div>
       <p className="mt-3 text-sm text-soft">Gửi lúc {when(who.created_at)}{who.grade && <>, xin dạy <b className="text-ink">khối {who.grade}</b></>}. Hãy chắc chắn đây đúng là thầy cô của trường, vì giáo viên xem được bài làm của học sinh trong lớp.</p>
-      <Field label="Giao lớp phụ trách" className="mt-4"><Select value={picked} onChange={setPicked} options={[['', 'Để sau'], ...(q.data?.classes ?? []).map((c) => [c.id, `Lớp ${c.name}`, c.teacher_id ? undefined : 'Chưa có giáo viên'] as const)]} /></Field>
-      <p className={`mt-2 text-sm ${old ? 'font-medium text-pen' : 'text-soft'}`}>{old ? `Lớp này đang do ${old.name} phụ trách. Duyệt xong, ${old.name} sẽ không còn lớp.` : picked ? 'Duyệt xong là vào dạy lớp này được ngay.' : 'Chưa có lớp thì đăng nhập được nhưng chưa ra đề được. Giao lớp sau ở mục Cài đặt.'}</p>
+      <Field label="Giao lớp phụ trách" className="mt-4"><Select value={picked} onChange={setPicked} options={[['', 'Để sau'], ...(q.data?.classes ?? []).map((c) => [c.id, `Lớp ${c.name}`, names(c.teacher_ids) || 'Chưa có giáo viên'] as const)]} /></Field>
+      <p className="mt-2 text-sm text-soft">{picked ? 'Duyệt xong là vào dạy lớp này được ngay.' : 'Chưa có lớp thì đăng nhập được nhưng chưa ra đề được. Giao lớp sau ở mục Cài đặt.'}</p>
       <div className="mt-6 flex justify-end gap-2"><Button look="danger" disabled={send.isPending} onClick={reject}>Từ chối</Button><Button busy={send.isPending} onClick={() => send.mutate({ approve: true, class_id: picked || undefined })}>Duyệt</Button></div>
     </Modal>
   )
@@ -223,18 +223,45 @@ export function AdminFeedback() {
 
 interface Settings { limits: Record<string, number>; usage: { kind: string; calls: number; input_tokens: number; output_tokens: number }[] }
 const LIMITS = [['student_chat_daily', 'Lượt hỏi AI mỗi học sinh'], ['student_gen_daily', 'Đề AI mỗi học sinh'], ['teacher_gen_daily', 'Đề AI mỗi giáo viên']] as const
-interface Rooms { classes: { id: string; name: string; grade: number; teacher_id: string | null }[]; teachers: { id: string; name: string; email: string }[] }
+interface Rooms { classes: { id: string; name: string; grade: number; teacher_ids: string[] }[]; teachers: { id: string; name: string; email: string }[] }
 function ClassTeachers() {
   const q = useQuery({ queryKey: ['admin', 'classes'], queryFn: () => api.get<Rooms>('/admin/classes') })
-  const save = useAction((v: { id: string; teacher_id: string | null }) => api.put(`/admin/classes/${v.id}`, { teacher_id: v.teacher_id }), { refresh: [['admin', 'classes'], ['me'], ['classes'], ['home']], ok: 'Đã đổi giáo viên của lớp' })
+  const { confirm } = useUi()
+  const save = useAction((v: { id: string; teacher_ids: string[] }) => api.put(`/admin/classes/${v.id}`, { teacher_ids: v.teacher_ids }), { refresh: [['admin', 'classes'], ['me'], ['classes'], ['class'], ['home']], ok: 'Đã cập nhật giáo viên của lớp' })
   return (
     <Section title="Lớp và giáo viên phụ trách">
-      <Load q={q} shape="rows">{(r) => (
-        <div className="grid gap-4 md:grid-cols-3">
-          {r.classes.map((c) => <Field key={c.id} label={`Lớp ${c.name}`}><Select disabled={save.isPending} value={c.teacher_id ?? ''} onChange={(v) => save.mutate({ id: c.id, teacher_id: v || null })} options={[['', 'Chưa có giáo viên'], ...r.teachers.map((t) => [t.id, t.name, t.email] as const)]} /></Field>)}
-        </div>
-      )}</Load>
-      <p className="mt-3 text-xs text-soft">Mỗi giáo viên phụ trách một lớp và chỉ tạo được đề cho khối của lớp đó. Chọn người đang dạy lớp khác thì hai lớp đổi giáo viên cho nhau.</p>
+      <Load q={q} shape="rows">{(r) => {
+        const roomOf = (t: string) => r.classes.find((c) => c.teacher_ids.includes(t))
+        const add = async (c: Rooms['classes'][number], id: string) => {
+          const t = r.teachers.find((x) => x.id === id), from = roomOf(id)
+          if (!t) return
+          if (from && !await confirm({ title: `Chuyển ${t.name} sang lớp ${c.name}?`, body: `${t.name} đang phụ trách lớp ${from.name}. Mỗi giáo viên chỉ phụ trách một lớp nên sẽ rời lớp ${from.name}.`, action: 'Chuyển lớp' })) return
+          save.mutate({ id: c.id, teacher_ids: [...c.teacher_ids, id] })
+        }
+        return (
+          <div className="grid gap-4 lg:grid-cols-3">
+            {r.classes.map((c) => (
+              <div key={c.id} role="group" aria-label={`Lớp ${c.name}`} className="flex flex-col rounded-2xl border border-line p-4">
+                <div className="flex items-center justify-between gap-2"><h3 className="font-bold">Lớp {c.name}</h3><Badge tone={c.teacher_ids.length ? 'blue' : 'gray'}>{c.teacher_ids.length ? `${c.teacher_ids.length} giáo viên` : 'Chưa có giáo viên'}</Badge></div>
+                <ul className="mt-2 mb-3 flex-1 divide-y divide-line">
+                  {c.teacher_ids.map((id) => {
+                    const t = r.teachers.find((x) => x.id === id)
+                    return t && (
+                      <li key={id} className="flex items-center gap-3 py-2.5">
+                        <Avatar name={t.name} />
+                        <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{t.name}</p><p className="truncate text-xs text-soft">{t.email}</p></div>
+                        <button type="button" disabled={save.isPending} aria-label={`Bỏ ${t.name} khỏi lớp ${c.name}`} onClick={() => save.mutate({ id: c.id, teacher_ids: c.teacher_ids.filter((x) => x !== id) })} className="grid size-10 shrink-0 place-items-center rounded-xl text-soft transition hover:bg-paper hover:text-pen disabled:opacity-50"><X className="size-4" /></button>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <Select aria-label={`Thêm giáo viên cho lớp ${c.name}`} disabled={save.isPending} value="" onChange={(v) => void add(c, v)} options={[['', 'Thêm giáo viên'], ...r.teachers.filter((t) => !c.teacher_ids.includes(t.id)).map((t) => [t.id, t.name, roomOf(t.id) ? `${t.email} · đang dạy ${roomOf(t.id)!.name}` : t.email] as const)]} />
+              </div>
+            ))}
+          </div>
+        )
+      }}</Load>
+      <p className="mt-3 text-xs text-soft">Một lớp có thể có nhiều giáo viên, cùng xem học sinh, kết quả và cùng giao bài. Mỗi giáo viên phụ trách một lớp và chỉ tạo được đề cho khối của lớp đó.</p>
     </Section>
   )
 }

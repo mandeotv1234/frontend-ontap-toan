@@ -110,8 +110,9 @@ export function Classes() {
   )
 }
 interface ClassInfo extends Omit<ClassRow, 'students' | 'assignments'> {
+  teachers: string[]
   members: { id: string; name: string; email: string; average: number | null; done: number }[]
-  assignments: { id: string; title: string; opens_at: string; closes_at: string | null; submitted: number; average: number | null }[]
+  assignments: { id: string; title: string; author: string; opens_at: string; closes_at: string | null; submitted: number; average: number | null }[]
   topics: Rate[]
 }
 export function ClassPage() {
@@ -124,13 +125,13 @@ export function ClassPage() {
       const done = c.assignments.filter((a) => a.average !== null).slice(0, 12).reverse()
       return (
       <>
-        <PageTitle title={`Lớp ${c.name}`} note={`${c.members.length} học sinh đã làm bài`} />
+        <PageTitle title={`Lớp ${c.name}`} note={`${c.members.length} học sinh đã làm bài${c.teachers.length > 1 ? ` · Thầy cô: ${c.teachers.join(', ')}` : ''}`} />
         <div className="grid gap-5 lg:grid-cols-2">
           <Section title="Điểm trung bình từng bài">{done.length ? <Columns max={10} axis="Bấm vào cột để xem kết quả bài đó" items={done.map((a) => ({ key: a.id, value: a.average!, text: num(a.average), label: day(a.opens_at), title: `${a.title}: trung bình ${num(a.average)}, ${a.submitted} em nộp`, to: `/ket-qua/${a.id}` }))} /> : <p className="py-6 text-center text-sm text-soft">Có bài nộp sẽ thấy ở đây</p>}</Section>
           <Section title="Phân bố điểm trung bình của học sinh"><Histogram scores={c.members.flatMap((m) => (m.average === null ? [] : [m.average]))} /></Section>
           <Section title={`Bài đã giao (${c.assignments.length})`}>
             <Paged items={c.assignments} size={8} unit="bài">{(part) => <ul className="divide-y divide-line">
-              {part.map((a) => <li key={a.id}><Link to={`/ket-qua/${a.id}`} className="flex items-center gap-3 py-3 hover:text-brand"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-soft">{a.closes_at ? `Hạn ${when(a.closes_at)}` : `Giao ${when(a.opens_at)}`}</p></div><div className="text-right text-sm"><b>{a.submitted}/{c.members.length}</b> nộp<div className="text-soft">TB {num(a.average)}</div></div></Link></li>)}
+              {part.map((a) => <li key={a.id}><Link to={`/ket-qua/${a.id}`} className="flex items-center gap-3 py-3 hover:text-brand"><div className="min-w-0 flex-1"><p className="truncate font-semibold">{a.title}</p><p className="text-sm text-soft">{a.closes_at ? `Hạn ${when(a.closes_at)}` : `Giao ${when(a.opens_at)}`}{c.teachers.length > 1 && ` · ${a.author}`}</p></div><div className="text-right text-sm"><b>{a.submitted}/{c.members.length}</b> nộp<div className="text-soft">TB {num(a.average)}</div></div></Link></li>)}
               {!c.assignments.length && <li className="text-sm text-soft">Chưa giao bài nào. Mở một đề đã duyệt để giao cho lớp.</li>}
             </ul>}</Paged>
           </Section>
@@ -161,7 +162,7 @@ export function StudentPage() {
 }
 
 interface ResultInfo extends Omit<Assignment, 'students' | 'submitted'> {
-  exam_id: string; title: string
+  exam_id: string; title: string; author: string; mine: boolean
   students: { id: string; name: string; email: string; attempts: number; score: number | null; tab_leaves: number | null; submitted_at: string | null; seconds: number | null; working: boolean | null; attempt_id: string | null }[]
   questions: { id: string; position: number; kind: Kind; topic: string; level: Level; stem: string; options: string[]; answer: Answer; rate: number; blank: number; picks: number[] | null }[]
   topics: Rate[]
@@ -180,9 +181,9 @@ export function Results() {
       const total = r.questions[0]?.picks?.reduce((a, b) => a + b, 0) ?? 0
       return (
         <>
-          <PageTitle title={r.title} note={<><Link className="font-semibold text-brand" to={`/lop/${r.class_id}`}>{r.class_name}</Link> · mở {when(r.opens_at)} · {r.closes_at ? `đóng ${when(r.closes_at)}` : 'không hạn'}</>}>
+          <PageTitle title={r.title} note={<><Link className="font-semibold text-brand" to={`/lop/${r.class_id}`}>{r.class_name}</Link> · mở {when(r.opens_at)} · {r.closes_at ? `đóng ${when(r.closes_at)}` : 'không hạn'}{!r.mine && ` · đề của ${r.author}`}</>}>
             <Button look="outline" onClick={() => setEdit(true)}>Sửa lịch</Button>
-            <LinkButton look="outline" to={`/de/${r.exam_id}`}>Xem đề</LinkButton>
+            {r.mine && <LinkButton look="outline" to={`/de/${r.exam_id}`}>Xem đề</LinkButton>}
             <Button look="soft" onClick={() => downloadCsv(`${r.class_name} - ${r.title}.csv`, [['Họ tên', 'Email', 'Điểm', 'Số lượt', 'Nộp lúc', 'Thời gian (phút)', 'Rời trang'], ...r.students.map((s) => [s.name, s.email, s.score, s.attempts, s.submitted_at && when(s.submitted_at), s.seconds === null ? null : Math.round(s.seconds / 6) / 10, s.tab_leaves])])}><Download className="size-4" />Tải CSV</Button>
           </PageTitle>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Stat label="Đã nộp" value={`${scores.length}/${r.students.length}`} /><Stat label="Điểm trung bình" value={num(scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null)} /><Stat label="Trung vị" value={num(median)} /><Stat label="Từ 5 điểm" value={scores.length ? pct(scores.filter((s) => s >= 5).length / scores.length) : '–'} /></div>
