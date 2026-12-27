@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, LoaderCircle, X, type LucideIcon } from 'lucide-react'
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { LabelId } from './Select'
 import { Skeleton, type Shape } from './Skeleton'
 
 const looks = {
@@ -32,13 +33,16 @@ const tones = { blue: 'bg-brand-wash text-brand', yellow: 'bg-marker-wash text-[
 export const Badge = ({ tone = 'gray', children }: { tone?: keyof typeof tones; children: ReactNode }) => (
   <span className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${tones[tone]}`}>{children}</span>
 )
-export const Field = ({ label, hint, children, className = '' }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) => (
-  <label className={`block ${className}`}>
-    <span className="mb-1.5 block text-sm font-semibold">{label}</span>
-    {children}
-    {hint && <span className="mt-1 block text-xs text-soft">{hint}</span>}
-  </label>
-)
+export const Field = ({ label, hint, children, className = '' }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) => {
+  const id = useId()
+  return (
+    <label className={`block ${className}`}>
+      <span id={id} className="mb-1.5 block text-sm font-semibold">{label}</span>
+      <LabelId value={id}>{children}</LabelId>
+      {hint && <span className="mt-1 block text-xs text-soft">{hint}</span>}
+    </label>
+  )
+}
 export const PageTitle = ({ title, note, children }: { title: ReactNode; note?: ReactNode; children?: ReactNode }) => (
   <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
     <div className="min-w-0">

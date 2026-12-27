@@ -1,6 +1,7 @@
 import type { Answer, Kind, Level } from './types'
 
 export const LEVELS: Record<Level, string> = { NB: 'Nhận biết', TH: 'Thông hiểu', VD: 'Vận dụng', VDC: 'Vận dụng cao' }
+export const GRADES = [[10, 'Lớp 10'], [11, 'Lớp 11'], [12, 'Lớp 12']] as const
 export const KINDS: Record<Kind, string> = { mcq: 'Trắc nghiệm', tf: 'Đúng / Sai', short: 'Trả lời ngắn' }
 export const POINTS: Record<Kind, number> = { mcq: 0.25, tf: 1, short: 0.5 }
 export const LETTERS = ['A', 'B', 'C', 'D']

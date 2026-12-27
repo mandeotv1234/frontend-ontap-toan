@@ -4,8 +4,10 @@ import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { AiProgress } from '../components/AiProgress'
 import { useUser } from '../components/Layout'
+import { Select } from '../components/Select'
 import { Button, Field, PageTitle, Section, useAction, useUi } from '../components/ui'
 import { api } from '../lib/api'
+import { GRADES } from '../lib/format'
 import type { AiStatus } from '../lib/types'
 import { useAiJob } from '../lib/useAiJob'
 
@@ -45,7 +47,7 @@ export function CreateExam() {
             <textarea id="prompt" className="field mt-4 min-h-36 flex-1 resize-none sm:text-base xl:min-h-48" maxLength={4000} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={`Đề ôn tập 45 phút về ${TOPICS[Number(grade) || 12]}: 10 câu trắc nghiệm, 2 câu đúng sai, 3 câu trả lời ngắn, có một bài toán thực tế`} />
             <div className="mt-3 flex flex-wrap gap-2">{samples(Number(grade) || 12).map(([n, p]) => <button key={n} type="button" onClick={() => setPrompt(p)} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:border-brand hover:text-brand">{n}</button>)}</div>
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              {!u.grade && <select className="field w-40" aria-label="Khối lớp" value={grade} onChange={(e) => setGrade(e.target.value)}><option value="">Theo mô tả</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>}
+              {!u.grade && <Select className="w-40" aria-label="Khối lớp" value={grade} onChange={setGrade} options={[['', 'Theo mô tả'], ...GRADES]} />}
               {enabled && <Button disabled={prompt.trim().length < 5} onClick={() => void job.start(prompt, body.grade)}><Sparkles className="size-4" />Tạo đề bằng AI</Button>}
               {enabled && <Button look="ghost" onClick={() => setManual(!manual)}>Dùng Claude bên ngoài</Button>}
               {enabled && <span className="text-sm text-soft">Hôm nay còn {Math.max(0, ai.data!.generate.limit - ai.data!.generate.used)} lượt</span>}
@@ -66,7 +68,7 @@ export function CreateExam() {
       <Section title="Hoặc tự soạn">
         <form className={`grid items-end gap-3 xl:grid-cols-2 xl:gap-4 ${u.grade ? 'sm:max-xl:grid-cols-[1fr_130px_auto]' : 'sm:max-xl:grid-cols-[1fr_130px_130px_auto]'}`} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); create.mutate({ title: f.get('title'), grade: u.grade ?? Number(f.get('grade')), duration_min: Number(f.get('minutes')) || null }) }}>
           <Field label="Tên đề" className="xl:col-span-2"><input className="field" name="title" required maxLength={200} placeholder="Ôn tập chương 1" /></Field>
-          {!u.grade && <Field label="Khối"><select className="field" name="grade" defaultValue="12"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field>}
+          {!u.grade && <Field label="Khối"><Select name="grade" defaultValue={12} options={GRADES} /></Field>}
           <Field label="Số phút" className={u.grade ? 'xl:col-span-2' : ''}><input className="field" name="minutes" type="number" min={1} max={300} required defaultValue={45} /></Field>
           <Button look="outline" type="submit" busy={create.isPending} className="xl:col-span-2"><PencilLine className="size-4" />Soạn tay</Button>
         </form>

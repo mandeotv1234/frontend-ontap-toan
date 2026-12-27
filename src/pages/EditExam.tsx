@@ -7,9 +7,10 @@ import { AssignForm } from '../components/AssignForm'
 import { EagerImages, MathText } from '../components/MathText'
 import { blank, QuestionEditor } from '../components/QuestionEditor'
 import { QuestionPreview } from '../components/QuestionView'
+import { Select } from '../components/Select'
 import { Badge, Button, Empty, Field, LinkButton, Load, Modal, PageTitle, Section, useAction, useUi } from '../components/ui'
 import { api } from '../lib/api'
-import { CATEGORIES, KINDS, LETTERS, LEVELS, num, when } from '../lib/format'
+import { CATEGORIES, KINDS, LETTERS, LEVELS, num, when, GRADES } from '../lib/format'
 import type { Draft, Exam, Question } from '../lib/types'
 import { BankList } from './Bank'
 
@@ -83,8 +84,8 @@ function Editor({ e }: { e: Exam }) {
         <Modal title="Thông tin đề" onClose={close}>
           <form className="space-y-4" onSubmit={(ev) => { ev.preventDefault(); const f = new FormData(ev.currentTarget); info.mutate({ title: f.get('title'), description: f.get('description'), grade: u.grade ?? Number(f.get('grade')), duration_min: Number(f.get('minutes')) || null, category: f.get('category') || null }) }}>
             <Field label="Tên đề"><input className="field" name="title" required maxLength={200} defaultValue={e.title} /></Field>
-            <div className={`grid gap-3 ${u.grade ? '' : 'grid-cols-2'}`}>{!u.grade && <Field label="Khối"><select className="field" name="grade" defaultValue={e.grade}><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field>}<Field label="Số phút" hint="Cần có để giao cho lớp thi tính giờ"><input className="field" name="minutes" type="number" min={1} max={300} defaultValue={e.duration_min ?? ''} /></Field></div>
-            <Field label="Nhóm đề" hint="Học sinh lọc bài theo nhóm này"><select className="field" name="category" defaultValue={e.category ?? ''}><option value="">Không xếp nhóm</option>{Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <div className={`grid gap-3 ${u.grade ? '' : 'grid-cols-2'}`}>{!u.grade && <Field label="Khối"><Select name="grade" defaultValue={e.grade} options={GRADES} /></Field>}<Field label="Số phút" hint="Cần có để giao cho lớp thi tính giờ"><input className="field" name="minutes" type="number" min={1} max={300} defaultValue={e.duration_min ?? ''} /></Field></div>
+            <Field label="Nhóm đề" hint="Học sinh lọc bài theo nhóm này"><Select name="category" defaultValue={e.category ?? ''} options={[['', 'Không xếp nhóm'], ...Object.entries(CATEGORIES)]} /></Field>
             <Field label="Ghi chú riêng" hint="Học sinh không thấy"><textarea className="field" name="description" defaultValue={e.description} /></Field>
             <Button type="submit" busy={info.isPending} className="w-full">Lưu</Button>
           </form>

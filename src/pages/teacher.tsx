@@ -6,9 +6,10 @@ import { AssignForm } from '../components/AssignForm'
 import { Columns, Histogram, RateBars, Weeks } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
+import { Select } from '../components/Select'
 import { Avatar, Badge, Button, Empty, Hero, LinkButton, Load, Modal, Paged, PageTitle, Section, Stat, useAction, useFilters, useUi } from '../components/ui'
 import { api } from '../lib/api'
-import { CATEGORIES, day, downloadCsv, duration, KINDS, LETTERS, LEVELS, num, pct, when } from '../lib/format'
+import { CATEGORIES, day, downloadCsv, duration, KINDS, LETTERS, LEVELS, num, pct, when, GRADES } from '../lib/format'
 import type { Answer, Assignment, ClassRow, ExamRow, Kind, Level, Rate, Stats, Week } from '../lib/types'
 import { StatsPanel } from './student'
 
@@ -77,7 +78,7 @@ export function Exams() {
         const list = all.filter((e) => e.title.toLowerCase().includes(find.toLowerCase()) && (!grade || e.grade === +grade) && (!cat || (e.category ?? 'khac') === cat))
         return all.length ? (
           <>
-            <div className="mb-4 flex flex-wrap gap-2"><input className="field sm:max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => f.set('tim', e.target.value)} />{!mine && <select className="field w-32" aria-label="Khối" value={grade} onChange={(e) => f.set('khoi', e.target.value)}><option value="">Mọi khối</option><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select>}<select className="field w-48" aria-label="Nhóm đề" value={cat} onChange={(e) => f.set('nhom', e.target.value)}><option value="">Mọi nhóm đề</option>{Object.entries(CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="khac">Khác</option></select></div>
+            <div className="mb-4 flex flex-wrap gap-2"><input className="field sm:max-w-sm" type="search" aria-label="Tìm đề" placeholder="Tìm theo tên đề" value={find} onChange={(e) => f.set('tim', e.target.value)} />{!mine && <Select className="w-36" aria-label="Khối" value={grade} onChange={(v) => f.set('khoi', v)} options={[['', 'Mọi khối'], ...GRADES]} />}<Select className="w-52" aria-label="Nhóm đề" value={cat} onChange={(v) => f.set('nhom', v)} options={[['', 'Mọi nhóm đề'], ...Object.entries(CATEGORIES), ['khac', 'Khác']]} /></div>
             <Paged items={list} size={12} unit="đề">{(part) => <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {part.map((e) => (
                 <li key={e.id}><Link to={`/de/${e.id}`} className="card-link h-full p-4">

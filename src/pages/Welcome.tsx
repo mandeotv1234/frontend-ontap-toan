@@ -4,8 +4,10 @@ import { useState, type FormEvent } from 'react'
 import { CheckedField, NewPassword } from '../components/CheckedField'
 import { Logo } from '../components/Layout'
 import { MathText } from '../components/MathText'
+import { Select } from '../components/Select'
 import { Button, Field, useAction } from '../components/ui'
 import { api } from '../lib/api'
+import { GRADES } from '../lib/format'
 import type { User } from '../lib/types'
 import { checkEmail, checkName } from '../lib/validate'
 
@@ -59,7 +61,7 @@ export function Welcome() {
             {isNew && <CheckedField label="Họ và tên" name="name" autoComplete="name" check={checkName} />}
             <CheckedField label="Email" name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} autoComplete="email" check={checkEmail} />
             {isNew ? <NewPassword name="password" /> : <CheckedField label="Mật khẩu" name="password" type="password" autoComplete="current-password" check={(v) => (v ? '' : 'Hãy nhập mật khẩu')} />}
-            {isNew && <Field label={teach ? 'Khối muốn dạy' : 'Khối lớp'}><select className="field" name="grade" defaultValue="12"><option value="10">Lớp 10</option><option value="11">Lớp 11</option><option value="12">Lớp 12</option></select></Field>}
+            {isNew && <Field label={teach ? 'Khối muốn dạy' : 'Khối lớp'}><Select name="grade" defaultValue={12} options={GRADES} /></Field>}
             <Button type="submit" busy={go.isPending} className="w-full">{isNew ? (teach ? 'Gửi yêu cầu' : 'Tạo tài khoản') : 'Đăng nhập'}</Button>
             {isNew && teach && <p className="text-center text-sm text-soft">Quản trị viên duyệt xong thầy cô mới đăng nhập được.</p>}
           </form>

@@ -4,9 +4,10 @@ import { useDeferredValue, useState } from 'react'
 import { blank, QuestionEditor } from '../components/QuestionEditor'
 import { useUser } from '../components/Layout'
 import { QuestionPreview } from '../components/QuestionView'
+import { Select } from '../components/Select'
 import { Badge, Button, Empty, Load, PageTitle, useAction, useUi } from '../components/ui'
 import { api } from '../lib/api'
-import { KINDS, LEVELS } from '../lib/format'
+import { KINDS, LEVELS, GRADES } from '../lib/format'
 import type { BankQuestion, Draft } from '../lib/types'
 
 interface ListProps { grade?: number; picked?: string[]; onPick?: (id: string) => void; onEdit?: (q: BankQuestion) => void }
@@ -22,7 +23,7 @@ export function BankList({ grade, picked, onPick, onEdit }: ListProps) {
   const share = useAction((x: BankQuestion) => api.put(`/bank/${x.id}`, { ...x, is_public: !x.is_public }), { refresh: [['bank']], ok: 'Đã cập nhật' })
   const remove = useAction((id: string) => api.del(`/bank/${id}`), { refresh: [['bank']], ok: 'Đã xóa câu' })
   const set = (p: Partial<typeof f>) => (setF({ ...f, ...p }), setPage(0))
-  const pick = (name: string, value: string, on: (v: string) => void, all: string, opts: [string, string][]) => <select className="field" aria-label={name} value={value} onChange={(e) => on(e.target.value)}><option value="">{all}</option>{opts.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+  const pick = (name: string, value: string, on: (v: string) => void, all: string, opts: [string, string][]) => <Select aria-label={name} value={value} onChange={on} options={[['', all], ...opts]} />
   return (
     <>
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-5">
@@ -59,7 +60,7 @@ export function Bank() {
   const save = useAction((d: Draft) => (open === 'new' ? api.post('/bank', { ...d, grade }) : api.put(`/bank/${(open as BankQuestion).id}`, { ...d, grade: (open as BankQuestion).grade, is_public: (open as BankQuestion).is_public })), { refresh: [['bank']], ok: 'Đã lưu câu hỏi', done: () => setOpen(undefined) })
   return (
     <>
-      <PageTitle title="Ngân hàng câu hỏi" note="Câu mở cho học sinh luyện sẽ hiện cả đáp án sau khi các em nộp bài.">{!mine && <select className="field w-28" aria-label="Khối của câu mới" value={grade} onChange={(e) => setGrade(+e.target.value)}>{[10, 11, 12].map((g) => <option key={g} value={g}>Lớp {g}</option>)}</select>}<Button onClick={() => setOpen('new')}><Plus className="size-4" />Thêm câu</Button></PageTitle>
+      <PageTitle title="Ngân hàng câu hỏi" note="Câu mở cho học sinh luyện sẽ hiện cả đáp án sau khi các em nộp bài.">{!mine && <Select className="w-32" aria-label="Khối của câu mới" value={grade} onChange={(v) => setGrade(+v)} options={GRADES} />}<Button onClick={() => setOpen('new')}><Plus className="size-4" />Thêm câu</Button></PageTitle>
       <BankList grade={mine ?? undefined} onEdit={setOpen} />
       {open && <QuestionEditor title={open === 'new' ? `Thêm câu lớp ${grade}` : 'Sửa câu hỏi'} grade={open === 'new' ? grade : open.grade} initial={open === 'new' ? blank() : open} busy={save.isPending} onSave={(d) => save.mutate(d)} onClose={() => setOpen(undefined)} />}
     </>

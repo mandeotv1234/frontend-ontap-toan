@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { CheckedField } from '../components/CheckedField'
 import { Columns } from '../components/charts'
 import { Face } from '../components/Survey'
+import { Select } from '../components/Select'
 import { Avatar, Badge, Button, Empty, Field, LinkButton, Load, Modal, Paged, PageTitle, Section, Stat, useAction, useFilters, useUi } from '../components/ui'
 import { api } from '../lib/api'
 import { clock, day, num, pct, when } from '../lib/format'
@@ -106,7 +107,7 @@ function Approve({ who, onClose }: { who: Row; onClose: () => void }) {
     <Modal title="Duyệt giáo viên" onClose={onClose}>
       <div className="flex items-center gap-3"><Avatar name={who.name} /><div className="min-w-0"><p className="font-semibold">{who.name}</p><p className="text-sm wrap-anywhere text-soft">{who.email}</p></div></div>
       <p className="mt-3 text-sm text-soft">Gửi lúc {when(who.created_at)}{who.grade && <>, xin dạy <b className="text-ink">khối {who.grade}</b></>}. Hãy chắc chắn đây đúng là thầy cô của trường, vì giáo viên xem được bài làm của học sinh trong lớp.</p>
-      <Field label="Giao lớp phụ trách" className="mt-4"><select className="field" value={picked} onChange={(e) => setPicked(e.target.value)}><option value="">Để sau</option>{q.data?.classes.map((c) => <option key={c.id} value={c.id}>Lớp {c.name}{c.teacher_id ? '' : ' (chưa có giáo viên)'}</option>)}</select></Field>
+      <Field label="Giao lớp phụ trách" className="mt-4"><Select value={picked} onChange={setPicked} options={[['', 'Để sau'], ...(q.data?.classes ?? []).map((c) => [c.id, `Lớp ${c.name}`, c.teacher_id ? undefined : 'Chưa có giáo viên'] as const)]} /></Field>
       <p className={`mt-2 text-sm ${old ? 'font-medium text-pen' : 'text-soft'}`}>{old ? `Lớp này đang do ${old.name} phụ trách. Duyệt xong, ${old.name} sẽ không còn lớp.` : picked ? 'Duyệt xong là vào dạy lớp này được ngay.' : 'Chưa có lớp thì đăng nhập được nhưng chưa ra đề được. Giao lớp sau ở mục Cài đặt.'}</p>
       <div className="mt-6 flex justify-end gap-2"><Button look="danger" disabled={send.isPending} onClick={reject}>Từ chối</Button><Button busy={send.isPending} onClick={() => send.mutate({ approve: true, class_id: picked || undefined })}>Duyệt</Button></div>
     </Modal>
@@ -125,7 +126,7 @@ export function AdminUsers() {
       <PageTitle title="Người dùng"><Button onClick={() => setEdit('new')}><UserPlus className="size-4" />Thêm tài khoản</Button></PageTitle>
       <div className="mb-4 grid gap-3 lg:grid-cols-[1fr_auto]">
         <input className="field" type="search" aria-label="Tìm tài khoản" placeholder="Tìm theo tên hoặc email" value={text} onChange={(e) => { setText(e.target.value); f.set('tim', e.target.value) }} />
-        <select className="field lg:w-48" aria-label="Vai trò" value={f.get('vai')} onChange={(e) => f.set('vai', e.target.value)}><option value="">Mọi vai trò</option>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <Select className="w-full lg:w-48" aria-label="Vai trò" value={f.get('vai')} onChange={(v) => f.set('vai', v)} options={[['', 'Mọi vai trò'], ...Object.entries(ROLES)]} />
       </div>
       <div className="mb-4"><Pick name="loc" label="Lọc tài khoản" options={{ '': 'Tất cả', pending: 'Chờ duyệt', online: 'Đang trực tuyến', doing: 'Đang làm bài', new: 'Mới trong 7 ngày', locked: 'Đã khóa' }} /></div>
       <Load q={users} shape="rows">{(d) => d.items.length ? (
@@ -150,7 +151,7 @@ export function AdminUsers() {
         <Modal title={edit === 'new' ? 'Thêm tài khoản' : edit.name} onClose={() => setEdit(undefined)}>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.currentTarget)); save.mutate({ ...b, active: b.active === 'on', password: b.password || null }) }}>
             {edit === 'new' && <><CheckedField label="Họ và tên" name="name" check={checkName} /><CheckedField label="Email" name="email" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} check={checkEmail} /></>}
-            <Field label="Vai trò"><select className="field" name="role" defaultValue={edit === 'new' ? 'teacher' : edit.role}>{Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="Vai trò"><Select name="role" defaultValue={edit === 'new' ? 'teacher' : edit.role} options={Object.entries(ROLES)} /></Field>
             <CheckedField label={edit === 'new' ? 'Mật khẩu ban đầu' : 'Đặt lại mật khẩu'} name="password" type="text" autoComplete="off" check={(v) => ((v || edit === 'new') && checkPassword(v) ? 'Cần 8 đến 64 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt, không dấu' : '')} below={<p className="mt-1 text-xs text-soft">{edit === 'new' ? 'Gửi mật khẩu này cho người dùng, họ tự đổi sau.' : 'Để trống nếu không đổi.'}</p>} />
             {edit !== 'new' && <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="active" defaultChecked={edit.active} className="size-5 accent-brand" />Cho phép đăng nhập</label>}
             <Button type="submit" busy={save.isPending} className="w-full">Lưu</Button>
@@ -230,7 +231,7 @@ function ClassTeachers() {
     <Section title="Lớp và giáo viên phụ trách">
       <Load q={q} shape="rows">{(r) => (
         <div className="grid gap-4 md:grid-cols-3">
-          {r.classes.map((c) => <Field key={c.id} label={`Lớp ${c.name}`}><select className="field" disabled={save.isPending} value={c.teacher_id ?? ''} onChange={(e) => save.mutate({ id: c.id, teacher_id: e.target.value || null })}><option value="">Chưa có giáo viên</option>{r.teachers.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.email})</option>)}</select></Field>)}
+          {r.classes.map((c) => <Field key={c.id} label={`Lớp ${c.name}`}><Select disabled={save.isPending} value={c.teacher_id ?? ''} onChange={(v) => save.mutate({ id: c.id, teacher_id: v || null })} options={[['', 'Chưa có giáo viên'], ...r.teachers.map((t) => [t.id, t.name, t.email] as const)]} /></Field>)}
         </div>
       )}</Load>
       <p className="mt-3 text-xs text-soft">Mỗi giáo viên phụ trách một lớp và chỉ tạo được đề cho khối của lớp đó. Chọn người đang dạy lớp khác thì hai lớp đổi giáo viên cho nhau.</p>

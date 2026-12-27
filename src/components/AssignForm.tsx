@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api } from '../lib/api'
 import { fromLocal, toLocal } from '../lib/format'
 import type { Assignment, ClassRow } from '../lib/types'
+import { Select } from './Select'
 import { Button, Field, Load, useAction, useUi } from './ui'
 
 export function AssignForm({ exam, current, onDone }: { exam?: string; current?: Pick<Assignment, 'id' | 'opens_at' | 'closes_at' | 'max_attempts' | 'shuffle' | 'show_answers'>; onDone: () => void }) {
@@ -30,7 +31,7 @@ export function AssignForm({ exam, current, onDone }: { exam?: string; current?:
       </div>
       <Field label="Số lượt thi có tính giờ" hint="Học sinh luyện không tính giờ thì không giới hạn và không tính vào điểm lớp."><input className="field" type="number" name="max" min={1} max={20} required defaultValue={current?.max_attempts ?? 1} /></Field>
       <Field label="Hiện đáp án và lời giải" hint="Nếu lớp thi không cùng lúc, nên chọn sau khi đóng để đáp án không bị truyền tay.">
-        <select className="field" name="show" defaultValue={current?.show_answers ?? 'after_submit'}><option value="after_submit">Ngay sau khi nộp</option><option value="after_close">Sau khi bài đóng</option><option value="never">Không hiện</option></select>
+        <Select name="show" defaultValue={current?.show_answers} options={[['after_submit', 'Ngay sau khi nộp'], ['after_close', 'Sau khi bài đóng'], ['never', 'Không hiện']]} />
       </Field>
       <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="shuffle" defaultChecked={current?.shuffle ?? true} className="size-5 accent-brand" />Trộn câu và phương án cho từng học sinh</label>
       <Button type="submit" busy={save.isPending} className="w-full">{current ? 'Lưu lịch' : 'Giao bài'}</Button>

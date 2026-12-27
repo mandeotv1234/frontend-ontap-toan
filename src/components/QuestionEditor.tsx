@@ -5,6 +5,7 @@ import { api, uploadImage } from '../lib/api'
 import { KINDS, LETTERS, LEVELS, POINTS } from '../lib/format'
 import type { AiStatus, Draft, Kind, Level } from '../lib/types'
 import { QuestionPreview } from './QuestionView'
+import { Select } from './Select'
 import { Button, Field, Modal, useAction } from './ui'
 
 const SNIPPETS: [string, string][] = [
@@ -68,19 +69,13 @@ export function QuestionEditor({ title, grade, initial, lockKind, withPoints, no
           {note && <p className="rounded-xl bg-marker-wash px-3 py-2 text-sm">{note}</p>}
           <div className="grid grid-cols-2 gap-3">
             <Field label="Loại câu">
-              <select className="field" value={d.kind} disabled={lockKind} onChange={(e) => { const b = blank(e.target.value as Kind); set({ kind: b.kind, options: b.kind === 'short' ? [] : d.options.length ? d.options : b.options, answer: b.answer, points: b.points }) }}>
-                {Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
+              <Select value={d.kind} disabled={lockKind} options={Object.entries(KINDS)} onChange={(v) => { const b = blank(v as Kind); set({ kind: b.kind, options: b.kind === 'short' ? [] : d.options.length ? d.options : b.options, answer: b.answer, points: b.points }) }} />
             </Field>
             <Field label="Mức độ">
-              <select className="field" value={d.level} onChange={(e) => set({ level: e.target.value as Level })}>{Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+              <Select value={d.level} options={Object.entries(LEVELS)} onChange={(v) => set({ level: v as Level })} />
             </Field>
             <Field label="Chuyên đề" className={withPoints ? '' : 'col-span-2'}>
-              <select className="field" required value={d.topic} onChange={(e) => set({ topic: e.target.value })}>
-                <option value="">Chọn chuyên đề</option>
-                {d.topic && !list.includes(d.topic) && <option>{d.topic}</option>}
-                {list.map((t) => <option key={t}>{t}</option>)}
-              </select>
+              <Select required value={d.topic} onChange={(topic) => set({ topic })} options={[['', 'Chọn chuyên đề'], ...[...new Set([...(d.topic ? [d.topic] : []), ...list])].map((t) => [t, t] as const)]} />
             </Field>
             {withPoints && <Field label="Điểm"><input className="field" type="number" min={0.01} max={10} step="any" required value={d.points ?? ''} onChange={(e) => set({ points: e.target.valueAsNumber || undefined })} /></Field>}
           </div>

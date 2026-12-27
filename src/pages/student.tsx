@@ -6,6 +6,7 @@ import { AiProgress } from '../components/AiProgress'
 import { Histogram, KindBars, RateBars, ScoreLine, Weeks } from '../components/charts'
 import { useUser } from '../components/Layout'
 import { MathText } from '../components/MathText'
+import { Select } from '../components/Select'
 import { Badge, Button, Empty, Field, Hero, LinkButton, Load, Modal, Paged, PageTitle, Section, Stat, useAction, useFilters, useUi } from '../components/ui'
 import { api } from '../lib/api'
 import { CATEGORIES, duration, KINDS, LEVELS, num, pct, when, type Category } from '../lib/format'
@@ -189,11 +190,11 @@ export function Practice() {
         <Section title="Chọn từ kho câu hỏi">
           <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget), m = f.get('minutes'); if (await confirm({ title: 'Bắt đầu luyện tập?', body: `${f.get('topic') || 'Tất cả chuyên đề'}, ${f.get('count')} câu. ${m ? `Đồng hồ ${m} phút chạy ngay khi vào làm.` : 'Không tính thời gian.'}`, action: 'Bắt đầu' })) start.mutate({ grade, topic: f.get('topic'), level: f.get('level'), count: Number(f.get('count')), duration_min: Number(f.get('minutes')) || null }) }}>
             <Field label="Khối lớp"><div className="grid grid-cols-3 gap-2">{[10, 11, 12].map((g) => <button key={g} type="button" aria-pressed={g === grade} onClick={() => setGrade(g)} className={`min-h-11 rounded-xl text-sm font-bold ${g === grade ? 'bg-brand text-white' : 'border border-line text-soft'}`}>Lớp {g}</button>)}</div></Field>
-            <Field label="Chuyên đề"><select key={grade} className="field" name="topic"><option value="">Tất cả chuyên đề</option>{topics.data?.[grade]?.map((t) => <option key={t}>{t}</option>)}</select></Field>
+            <Field label="Chuyên đề"><Select key={grade} name="topic" options={[['', 'Tất cả chuyên đề'], ...(topics.data?.[grade] ?? []).map((t) => [t, t] as const)]} /></Field>
             <div className="grid grid-cols-3 gap-3">
-              <Field label="Mức độ"><select className="field" name="level"><option value="">Tất cả</option>{Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-              <Field label="Số câu"><select className="field" name="count" defaultValue="10">{[5, 10, 20, 30].map((n) => <option key={n}>{n}</option>)}</select></Field>
-              <Field label="Thời gian"><select className="field" name="minutes"><option value="">Tự do</option>{[15, 45, 90].map((n) => <option key={n} value={n}>{n} phút</option>)}</select></Field>
+              <Field label="Mức độ"><Select name="level" options={[['', 'Tất cả'], ...Object.entries(LEVELS)]} /></Field>
+              <Field label="Số câu"><Select name="count" defaultValue={10} options={[5, 10, 20, 30].map((n) => [n, `${n} câu`])} /></Field>
+              <Field label="Thời gian"><Select name="minutes" options={[['', 'Tự do'], ...[15, 45, 90].map((n) => [n, `${n} phút`] as const)]} /></Field>
             </div>
             <Button type="submit" busy={start.isPending} className="w-full">Bắt đầu luyện</Button>
           </form>
@@ -241,7 +242,7 @@ export function Mistakes() {
           <PageTitle title="Câu sai" note="Làm lại đúng thì câu đó tự rời khỏi danh sách.">{!!list.length && <Button busy={retry.isPending} onClick={() => retry.mutate(list.slice(0, 20).map((w) => w.question_id))}><RotateCcw className="size-4" />Làm lại {Math.min(20, list.length)} câu</Button>}</PageTitle>
           {all.length ? (
             <>
-              <select className="field mb-4 max-w-sm" aria-label="Lọc theo chuyên đề" value={topic} onChange={(e) => setTopic(e.target.value)}><option value="">Tất cả chuyên đề ({all.length})</option>{topics.map((t) => <option key={t}>{t}</option>)}</select>
+              <Select className="mb-4 w-full max-w-sm" aria-label="Lọc theo chuyên đề" value={topic} onChange={setTopic} options={[['', `Tất cả chuyên đề (${all.length})`], ...topics.map((t) => [t, t] as const)]} />
               <ul className="grid gap-3 xl:grid-cols-2">
                 {list.map((w) => (
                   <li key={w.question_id} className="card flex flex-col p-4 sm:p-5">
