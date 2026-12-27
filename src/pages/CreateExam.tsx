@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { ClipboardCopy, PencilLine, Sparkles } from 'lucide-react'
+import { PencilLine, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { AiProgress } from '../components/AiProgress'
 import { useUser } from '../components/Layout'
 import { Select } from '../components/Select'
-import { Button, Field, PageTitle, Section, useAction, useUi } from '../components/ui'
+import { Button, Field, PageTitle, Section, useAction } from '../components/ui'
 import { api } from '../lib/api'
 import { GRADES } from '../lib/format'
 import type { AiStatus } from '../lib/types'
@@ -21,19 +21,12 @@ const samples = (g: number): [string, string][] => [
 export function CreateExam() {
   const u = useUser()
   const nav = useNavigate()
-  const { toast } = useUi()
-  const typed: unknown = useLocation().state
+    const typed: unknown = useLocation().state
   const [prompt, setPrompt] = useState(typeof typed === 'string' ? typed : '')
   const [grade, setGrade] = useState(String(u.grade ?? ''))
-  const [manual, setManual] = useState(false)
-  const [pasted, setPasted] = useState('')
   const ai = useQuery({ queryKey: ['ai'], queryFn: () => api.get<AiStatus>('/ai/status') })
   const job = useAiJob((id) => nav(`/de/${id}`))
   const enabled = !!ai.data?.enabled
-  const showManual = manual || (ai.data && !enabled)
-  const body = { prompt, grade: grade ? Number(grade) : null }
-  const copy = useAction(() => api.post<{ prompt: string }>('/ai/manual-prompt', body), { done: async (r) => { try { await navigator.clipboard.writeText(r.prompt); toast('Đã chép. Dán vào Claude rồi mang kết quả về đây.') } catch { toast('Trình duyệt chặn chép, hãy cho phép dùng bộ nhớ tạm rồi thử lại', true) } } })
-  const load = useAction(() => api.post<{ id: string; added: number; skipped: string[] }>('/exams/import', { text: pasted }), { refresh: [['exams']], done: (r) => { toast(r.skipped.length ? `Đã nhập ${r.added} câu, bỏ ${r.skipped.length} câu. ${r.skipped[0]}` : `Đã nhập ${r.added} câu`, !!r.skipped.length); nav(`/de/${r.id}`) } })
   const create = useAction((b: object) => api.post<{ id: string }>('/exams', b), { refresh: [['exams']], done: (r) => nav(`/de/${r.id}`) })
   return (
     <>
@@ -48,20 +41,10 @@ export function CreateExam() {
             <div className="mt-3 flex flex-wrap gap-2">{samples(Number(grade) || 12).map(([n, p]) => <button key={n} type="button" onClick={() => setPrompt(p)} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:border-brand hover:text-brand">{n}</button>)}</div>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               {!u.grade && <Select className="w-40" aria-label="Khối lớp" value={grade} onChange={setGrade} options={[['', 'Theo mô tả'], ...GRADES]} />}
-              {enabled && <Button disabled={prompt.trim().length < 5} onClick={() => void job.start(prompt, body.grade)}><Sparkles className="size-4" />Tạo đề bằng AI</Button>}
-              {enabled && <Button look="ghost" onClick={() => setManual(!manual)}>Dùng Claude bên ngoài</Button>}
+              {enabled && <Button disabled={prompt.trim().length < 5} onClick={() => void job.start(prompt, grade ? Number(grade) : null)}><Sparkles className="size-4" />Tạo đề bằng AI</Button>}
               {enabled && <span className="text-sm text-soft">Hôm nay còn {Math.max(0, ai.data!.generate.limit - ai.data!.generate.used)} lượt</span>}
             </div>
-            {showManual && (
-              <div className="mt-5 border-t border-line pt-5">
-                {!enabled && <p className="mb-4 rounded-xl bg-marker-wash px-3 py-2 text-sm">Trang này không gọi Claude trực tiếp được. Muốn tạo tự động, hãy mở web chạy trên máy của thầy cô; hoặc dùng cách dưới đây.</p>}
-                <ol className="space-y-4">
-                  <li className="flex flex-wrap items-center gap-3"><b>1.</b><Button look="soft" busy={copy.isPending} disabled={prompt.trim().length < 5} onClick={() => copy.mutate()}><ClipboardCopy className="size-4" />Chép yêu cầu đầy đủ</Button><span className="text-sm text-soft">rồi dán vào Claude</span></li>
-                  <li><label className="flex gap-2 text-sm font-semibold" htmlFor="pasted"><b>2.</b>Dán kết quả Claude trả về</label><textarea id="pasted" className="field mt-2 min-h-32 font-mono" value={pasted} onChange={(e) => setPasted(e.target.value)} /></li>
-                </ol>
-                <Button className="mt-3" busy={load.isPending} disabled={!pasted.trim()} onClick={() => load.mutate()}>Nhập thành đề</Button>
-              </div>
-            )}
+            {ai.data && !enabled && <p className="mt-4 rounded-xl bg-marker-wash px-3 py-2 text-sm">AI đang tắt nên chưa tạo đề tự động được. Thầy cô có thể soạn tay.</p>}
           </div>
         </section>
       )}
